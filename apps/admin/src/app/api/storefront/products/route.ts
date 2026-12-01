@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { products, categories, productMedia } from "@repo/db";
+import { products, categories, productMedia, sellers } from "@repo/db";
 import { eq, and, or, sql, desc, asc, gte, lte, like } from "drizzle-orm";
 
 export async function OPTIONS() {
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     if (productSlug) {
       const data = await db.query.products.findMany({
         where: and(eq(products.slug, productSlug), eq(products.storeId, storeId), eq(products.isArchived, false)),
-        with: { category: true, media: { orderBy: (media, { asc }) => [asc(media.sortOrder)] }, variants: true },
+        with: { category: true, media: { orderBy: (media, { asc }) => [asc(media.sortOrder)] }, variants: true, seller: true },
         limit: 1 
       });
       return NextResponse.json({ success: true, data }, { headers: { "Access-Control-Allow-Origin": "*" } });
@@ -35,6 +35,7 @@ export async function GET(request: Request) {
 
     // 2. Extract Filters for List View
     const categorySlug = searchParams.get("category");
+    const sellerSlug = searchParams.get("seller");
     const brand = searchParams.get("brand"); // Publisher
     const authorParam = searchParams.get("author");
     const searchQuery = searchParams.get("q");
@@ -56,30 +57,45 @@ export async function GET(request: Request) {
       if (category) conditions.push(eq(products.categoryId, category.id));
     }
 
+    if (sellerSlug) {
+      const seller = await db.query.sellers.findFirst({
+        where: and(eq(sellers.slug, sellerSlug), eq(sellers.storeId, storeId)),
+      });
+      if (seller) conditions.push(eq(products.sellerId, seller.id));
+    }
+
     if (brand) {
       // Split by comma for multiple publishers
-      const brands = brand.split(",");
-      if (brands.length === 1) conditions.push(eq(products.brand, brands[0]));
-      else conditions.push(or(...brands.map(b => eq(products.brand, b))));
+      const brands = brand.split(",").filter(Boolean);
+      if (brands.length === 1 && brands[0]) {
+        conditions.push(eq(products.brand, brands[0]));
+      } else if (brands.length > 1) {
+        const brandClauses = brands.map(b => eq(products.brand, b));
+        const combined = or(...brandClauses);
+        if (combined) conditions.push(combined);
+      }
     }
 
     if (authorParam) {
       // Split by comma for multiple authors
-      const authors = authorParam.split(",");
-      if (authors.length === 1) {
+      const authors = authorParam.split(",").filter(Boolean);
+      if (authors.length === 1 && authors[0]) {
         conditions.push(sql`${products.specifications} LIKE ${'%' + authors[0] + '%'}`);
-      } else {
-        conditions.push(or(...authors.map(a => sql`${products.specifications} LIKE ${'%' + a + '%'}`)));
+      } else if (authors.length > 1) {
+        const authorClauses = authors.map(a => sql`${products.specifications} LIKE ${'%' + a + '%'}`);
+        const combined = or(...authorClauses);
+        if (combined) conditions.push(combined);
       }
     }
 
     if (searchQuery) {
       const searchTerm = `%${searchQuery}%`;
-      conditions.push(or(
+      const searchOr = or(
         like(products.name, searchTerm),
         like(products.brand, searchTerm),
         sql`${products.specifications} LIKE ${searchTerm}`
-      ));
+      );
+      if (searchOr) conditions.push(searchOr);
     }
 
     if (minPrice) conditions.push(gte(products.basePrice, minPrice));
@@ -96,7 +112,12 @@ export async function GET(request: Request) {
     const [data, totalCountResult] = await Promise.all([
       db.query.products.findMany({
         where: combinedWhere,
-        with: { category: true, media: { orderBy: (media, { asc }) => [asc(media.sortOrder)] }, variants: true },
+        with: { 
+          category: true, 
+          media: { orderBy: (media, { asc }) => [asc(media.sortOrder)] }, 
+          variants: true,
+          seller: true,
+        },
         orderBy: orderByClause,
         limit,
         offset,

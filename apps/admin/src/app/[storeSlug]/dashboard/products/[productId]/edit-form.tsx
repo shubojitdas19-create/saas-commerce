@@ -57,8 +57,33 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
     categoryId: product.categoryId || "",
   });
 
-  const [specs, setSpecs] = useState<{label: string, value: string}[]>(
-    product.specifications || []
+  function parseSpecifications(raw: any): { label: string; value: string }[] {
+    if (!raw) return [];
+    let parsed = raw;
+    if (typeof raw === "string") {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+    if (Array.isArray(parsed)) {
+      return parsed.map((item: any) => ({
+        label: String(item?.label ?? item?.name ?? ""),
+        value: typeof item?.value === "object" ? JSON.stringify(item.value) : String(item?.value ?? ""),
+      }));
+    }
+    if (typeof parsed === "object") {
+      return Object.entries(parsed).map(([key, val]) => ({
+        label: key,
+        value: typeof val === "object" ? JSON.stringify(val) : String(val ?? ""),
+      }));
+    }
+    return [];
+  }
+
+  const [specs, setSpecs] = useState<{label: string, value: string}[]>(() =>
+    parseSpecifications(product.specifications)
   );
 
   // Initialize variants from DB and map imageId to array index
@@ -201,7 +226,7 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
               <Button type="button" variant="outline" size="sm" onClick={() => setSpecs([...specs, { label: "", value: "" }])} className="h-8 text-xs bg-zinc-50 hover:bg-zinc-100"><Plus className="h-3 w-3 mr-1" /> Add Row</Button>
             </CardHeader>
             <CardContent className="space-y-3">
-              {specs.map((spec, index) => (
+              {(Array.isArray(specs) ? specs : []).map((spec, index) => (
                 <div key={index} className="flex items-center gap-2 sm:gap-3">
                   <Input placeholder="Label (e.g. Finish)" value={spec.label} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].label = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 w-1/3 focus-visible:ring-1 focus-visible:ring-zinc-950" />
                   <Input placeholder="Value (e.g. Matte)" value={spec.value} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].value = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 flex-1 focus-visible:ring-1 focus-visible:ring-zinc-950" />

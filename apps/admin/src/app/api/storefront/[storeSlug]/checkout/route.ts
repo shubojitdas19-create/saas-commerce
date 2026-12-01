@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { orders, orderItems, stores, payments } from "@repo/db";
-import { eq } from "drizzle-orm";
+import { orders, orderItems, stores, payments, products } from "@repo/db";
+import { eq, inArray, and, or } from "drizzle-orm";
 import crypto from "crypto";
 import Razorpay from "razorpay";
 import { decrypt } from "@/lib/encryption";
@@ -35,10 +35,35 @@ export async function POST(
       customerEmail,
       customerPhone,
       shippingAddress,
+      deliveryAddress,
       totalAmount,
       items,
       paymentMethod = "COD", // Default to COD if the frontend doesn't specify
     } = body;
+
+    const resolvedCustomerName = customerName || deliveryAddress?.fullName || body.name || "Valued Customer";
+    const resolvedCustomerEmail = customerEmail || deliveryAddress?.email || body.email || "";
+    const resolvedCustomerPhone = customerPhone || deliveryAddress?.phone || body.phone || "";
+    
+    let resolvedShippingAddress = "";
+    if (typeof shippingAddress === "string" && shippingAddress.trim()) {
+      resolvedShippingAddress = shippingAddress.trim();
+    } else if (deliveryAddress && typeof deliveryAddress === "object") {
+      const parts = [
+        deliveryAddress.fullName,
+        deliveryAddress.address,
+        deliveryAddress.apartment,
+        deliveryAddress.city,
+        deliveryAddress.state,
+        deliveryAddress.postalCode || deliveryAddress.pincode,
+        deliveryAddress.instructions ? `(Instructions: ${deliveryAddress.instructions})` : ""
+      ].filter(Boolean);
+      resolvedShippingAddress = parts.join(", ");
+    } else if (shippingAddress && typeof shippingAddress === "object") {
+      resolvedShippingAddress = JSON.stringify(shippingAddress);
+    } else {
+      resolvedShippingAddress = "Standard Delivery Address";
+    }
 
     // 1. Verify the store exists and pull its settings via relation
     const store = await db.query.stores.findFirst({
@@ -103,10 +128,10 @@ export async function POST(
       id: orderId,
       storeId: store.id,
       orderNumber: orderNumber,
-      customerName: customerName,
-      customerEmail: customerEmail || "",
-      customerPhone: customerPhone,
-      shippingAddress: shippingAddress,
+      customerName: resolvedCustomerName,
+      customerEmail: resolvedCustomerEmail,
+      customerPhone: resolvedCustomerPhone,
+      shippingAddress: resolvedShippingAddress,
       totalAmount: totalAmount.toString(), 
       status: "pending",
       paymentStatus: "unpaid",
@@ -115,13 +140,38 @@ export async function POST(
 
     // 5. Save each product to the `order_items` table
     if (items && items.length > 0) {
-      const itemsToInsert = items.map((item: any) => ({
-        id: crypto.randomUUID(),
-        orderId: orderId,
-        productId: item.productId,
-        quantity: item.quantity,
-        price: item.price.toString(),
-      }));
+      const productIds = items.map((it: any) => it.productId).filter(Boolean);
+      let sellerMap = new Map<string, string | null>();
+      let idMap = new Map<string, string>();
+      if (productIds.length > 0) {
+        const dbProducts = await db.query.products.findMany({
+          where: and(
+            eq(products.storeId, store.id),
+            or(inArray(products.id, productIds), inArray(products.slug, productIds))
+          ),
+          columns: { id: true, slug: true, sellerId: true },
+        });
+        for (const p of dbProducts) {
+          sellerMap.set(p.id, p.sellerId);
+          sellerMap.set(p.slug, p.sellerId);
+          idMap.set(p.id, p.id);
+          idMap.set(p.slug, p.id);
+        }
+      }
+
+      const itemsToInsert = items.map((item: any) => {
+        const realProductId = idMap.get(item.productId) || item.productId;
+        return {
+          id: crypto.randomUUID(),
+          orderId: orderId,
+          productId: realProductId,
+          variantId: item.variantId || null,
+          sellerId: item.sellerId || sellerMap.get(item.productId) || null,
+          quantity: item.quantity,
+          price: item.price.toString(),
+          fulfillmentStatus: "pending" as const,
+        };
+      });
       
       await db.insert(orderItems).values(itemsToInsert);
     }
@@ -136,10 +186,10 @@ export async function POST(
             storeName: store.name,
             storeSlug: store.slug,
             orderNumber,
-            customerName,
-            customerEmail: customerEmail || undefined,
-            customerPhone,
-            shippingAddress,
+            customerName: resolvedCustomerName,
+            customerEmail: resolvedCustomerEmail || undefined,
+            customerPhone: resolvedCustomerPhone,
+            shippingAddress: resolvedShippingAddress,
             totalAmount,
             paymentMethod: paymentMethod === "ONLINE" ? "ONLINE" : "COD",
             items: items?.map((it: any) => ({

@@ -35,7 +35,8 @@ type StoreRecord = {
   slug: string;
   currency: string;
   apiKey: string;
-  isQuoteBased: boolean; // NEW
+  isQuoteBased: boolean;
+  storeModel?: "single_vendor" | "marketplace";
   status: string | null;
   plan: string | null;
   customDomain?: string | null;
@@ -65,7 +66,8 @@ export default function SuperAdminOverview() {
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const [newCurrency, setNewCurrency] = useState("INR");
   const [newPlan, setNewPlan] = useState("Starter");
-  const [newIsQuoteBased, setNewIsQuoteBased] = useState("false"); // NEW
+  const [newIsQuoteBased, setNewIsQuoteBased] = useState("false");
+  const [newStoreModel, setNewStoreModel] = useState<"single_vendor" | "marketplace">("single_vendor");
 
   // Form State (Edit)
   const [editStoreName, setEditStoreName] = useState("");
@@ -76,7 +78,8 @@ export default function SuperAdminOverview() {
   const [editCurrency, setEditCurrency] = useState("INR");
   const [editPlan, setEditPlan] = useState("Starter");
   const [editStatus, setEditStatus] = useState("Active");
-  const [editIsQuoteBased, setEditIsQuoteBased] = useState("false"); // NEW
+  const [editIsQuoteBased, setEditIsQuoteBased] = useState("false");
+  const [editStoreModel, setEditStoreModel] = useState<"single_vendor" | "marketplace">("single_vendor");
 
   // Fetch real data on component mount
   const fetchStores = async () => {
@@ -104,7 +107,8 @@ export default function SuperAdminOverview() {
       setEditCurrency(activeEditModal.currency || "INR");
       setEditPlan(activeEditModal.plan || "Starter");
       setEditStatus(activeEditModal.status || "Active");
-      setEditIsQuoteBased(activeEditModal.isQuoteBased ? "true" : "false"); // Populate toggle
+      setEditIsQuoteBased(activeEditModal.isQuoteBased ? "true" : "false");
+      setEditStoreModel(activeEditModal.storeModel || "single_vendor");
     }
   }, [activeEditModal]);
 
@@ -125,17 +129,26 @@ export default function SuperAdminOverview() {
     setIsDeploying(true);
     
     const res = await deployTenantAction({
-      name: newStoreName, slug: newStoreSlug, adminName: newAdminName,
-      adminEmail: newAdminEmail, adminPassword: newAdminPassword,
-      currency: newCurrency, plan: newPlan,
-      isQuoteBased: newIsQuoteBased === "true" // NEW
+      name: newStoreName, 
+      slug: newStoreSlug, 
+      adminName: newAdminName,
+      adminEmail: newAdminEmail, 
+      adminPassword: newAdminPassword,
+      currency: newCurrency, 
+      plan: newPlan,
+      isQuoteBased: newIsQuoteBased === "true",
+      storeModel: newStoreModel
     });
 
     if (res.success) {
       await fetchStores();
       setIsCreateOpen(false);
-      setNewStoreName(""); setNewStoreSlug(""); setNewAdminName("");
-      setNewAdminEmail(""); setNewAdminPassword("");
+      setNewStoreName(""); 
+      setNewStoreSlug(""); 
+      setNewAdminName("");
+      setNewAdminEmail(""); 
+      setNewAdminPassword("");
+      setNewStoreModel("single_vendor");
     } else {
       alert("Failed to provision tenant.");
     }
@@ -157,7 +170,8 @@ export default function SuperAdminOverview() {
       currency: editCurrency,
       plan: editPlan,
       status: editStatus,
-      isQuoteBased: editIsQuoteBased === "true" // NEW
+      isQuoteBased: editIsQuoteBased === "true",
+      storeModel: editStoreModel
     });
 
     if (res.success) {
@@ -255,11 +269,25 @@ export default function SuperAdminOverview() {
                     <h4 className="text-sm font-semibold text-zinc-900">3. SaaS Configuration</h4>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                        <Label className="text-xs text-zinc-700">Store Type</Label>
+                        <Label className="text-xs text-zinc-700 font-semibold text-indigo-900 flex items-center gap-1.5">
+                          <Building2 className="size-3 text-indigo-600" /> Store Architecture
+                        </Label>
+                        <Select value={newStoreModel} onValueChange={(val: "single_vendor" | "marketplace") => setNewStoreModel(val)} disabled={isDeploying}>
+                          <SelectTrigger className="bg-indigo-50/40 border-indigo-200 text-sm font-medium text-indigo-950">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="single_vendor">🛍️ Standard Store (Single Vendor)</SelectItem>
+                            <SelectItem value="marketplace">🏬 Multi-Vendor Marketplace</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                        <Label className="text-xs text-zinc-700">Checkout Flow</Label>
                         <Select value={newIsQuoteBased} onValueChange={setNewIsQuoteBased} disabled={isDeploying}>
                           <SelectTrigger className="bg-zinc-50/50 border-zinc-200 text-sm font-medium text-blue-700"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="false">Standard E-Commerce</SelectItem>
+                            <SelectItem value="false">Standard E-Commerce (Cart/Pay)</SelectItem>
                             <SelectItem value="true">Quote / B2B Request</SelectItem>
                           </SelectContent>
                         </Select>
@@ -393,9 +421,19 @@ export default function SuperAdminOverview() {
                           <p className="text-xs text-zinc-500">{store.ownerEmail || "N/A"}</p>
                         </TableCell>
                         <TableCell>
-                          <Badge variant="secondary" className="bg-zinc-100 text-zinc-700 text-[10px] uppercase font-semibold">
-                            {store.isQuoteBased ? "Quote" : "Retail"}
-                          </Badge>
+                          {store.storeModel === "marketplace" ? (
+                            <Badge className="bg-purple-50 text-purple-700 border border-purple-200/80 text-[10px] font-semibold flex items-center gap-1 w-fit">
+                              <Building2 className="size-2.5 text-purple-600" /> Marketplace
+                            </Badge>
+                          ) : store.isQuoteBased ? (
+                            <Badge variant="secondary" className="bg-blue-50 text-blue-700 border border-blue-200/80 text-[10px] font-semibold w-fit">
+                              Quote B2B
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="bg-zinc-100 text-zinc-700 text-[10px] uppercase font-semibold w-fit">
+                              Retail
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell>
                           <button onClick={() => copyToClipboard(loginUrl, store.id)} className="flex items-center gap-1.5 text-xs text-zinc-600 font-mono bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 px-2 py-1 rounded-md transition-colors w-fit" title="Click to copy full portal URL">
@@ -502,7 +540,19 @@ export default function SuperAdminOverview() {
                   <h4 className="text-sm font-semibold text-zinc-900">3. SaaS Configuration</h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5 col-span-2 sm:col-span-1">
-                      <Label className="text-xs text-zinc-700">Store Type</Label>
+                      <Label className="text-xs text-zinc-700 font-semibold text-indigo-900 flex items-center gap-1.5">
+                        <Building2 className="size-3 text-indigo-600" /> Store Architecture
+                      </Label>
+                      <Select value={editStoreModel} onValueChange={(val: "single_vendor" | "marketplace") => setEditStoreModel(val)} disabled={isDeploying}>
+                        <SelectTrigger className="bg-white border-zinc-200 text-sm font-medium text-indigo-950 focus:ring-1 focus:ring-zinc-950"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="single_vendor">🛍️ Standard Store (Single Vendor)</SelectItem>
+                          <SelectItem value="marketplace">🏬 Multi-Vendor Marketplace</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                      <Label className="text-xs text-zinc-700">Checkout Flow</Label>
                       <Select value={editIsQuoteBased} onValueChange={setEditIsQuoteBased} disabled={isDeploying}>
                         <SelectTrigger className="bg-white border-zinc-200 text-sm font-medium text-blue-700 focus:ring-1 focus:ring-zinc-950"><SelectValue /></SelectTrigger>
                         <SelectContent>

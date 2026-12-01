@@ -33,6 +33,8 @@ export async function GET(
       data: {
         storeName: store.name,
         currency: store.currency,
+        storeModel: store.storeModel || "single_vendor",
+        isQuoteBased: store.isQuoteBased ?? false,
         isCodEnabled: store.settings?.isCodEnabled ?? true,
         paymentProvider: store.settings?.paymentProvider || "none",
       }

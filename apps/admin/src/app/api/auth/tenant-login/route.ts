@@ -51,7 +51,14 @@ export async function POST(req: Request) {
       maxAge: 60 * 60 * 24 * 7, // 1 week
     });
 
-    return NextResponse.json({ success: true });
+    const isSeller = user.role === "seller";
+    const redirectUrl = isSeller ? `/${slug}/seller/dashboard` : `/${slug}/dashboard`;
+
+    return NextResponse.json({ 
+      success: true, 
+      role: user.role,
+      redirectUrl 
+    });
   } catch (error) {
     console.error("API Login error:", error);
     return NextResponse.json({ success: false, error: "Internal server error." }, { status: 500 });

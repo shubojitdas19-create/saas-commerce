@@ -1,0 +1,381 @@
+"use client";
+
+import { useState, useEffect, use } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Building2,
+  Mail,
+  Phone,
+  MapPin,
+  Loader2,
+  UserPlus,
+  MessageCircle,
+  ExternalLink,
+  Sprout,
+  Calendar,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { toast } from "sonner";
+import {
+  getSellerApplicationsAction,
+  updateApplicationStatusAction,
+  approveAndOnboardSellerAction,
+} from "./actions";
+
+export default function ApplicationsPage({
+  params,
+}: {
+  params: Promise<{ storeSlug: string }>;
+}) {
+  const { storeSlug } = use(params);
+  const [applications, setApplications] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  const loadApplications = async () => {
+    setIsLoading(true);
+    const res = await getSellerApplicationsAction(storeSlug);
+    if (res.success && res.data) {
+      setApplications(res.data);
+    }
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    loadApplications();
+  }, [storeSlug]);
+
+  const handleApprove = async (id: string, name: string) => {
+    setProcessingId(id);
+    const res = await approveAndOnboardSellerAction(storeSlug, id);
+    if (res.success) {
+      toast.success(`Application approved! "${name}" added to Sellers Directory.`);
+      await loadApplications();
+    } else {
+      toast.error(res.error || "Failed to onboard applicant.");
+    }
+    setProcessingId(null);
+  };
+
+  const handleReject = async (id: string) => {
+    setProcessingId(id);
+    const res = await updateApplicationStatusAction(storeSlug, id, "rejected");
+    if (res.success) {
+      toast.info("Application marked as rejected.");
+      await loadApplications();
+    } else {
+      toast.error("Failed to update status.");
+    }
+    setProcessingId(null);
+  };
+
+  const pendingCount = applications.filter(
+    (a) => a.status === "pending" || a.status === "reviewed"
+  ).length;
+
+  return (
+    <div className="w-full space-y-6">
+      {/* Top Header - Full Width */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <Link
+            href={`/${storeSlug}/dashboard/sellers`}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-950 mb-2 transition-colors font-medium"
+          >
+            <ArrowLeft className="size-3.5" /> Back to Sellers Directory
+          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
+              Partner Inbound Applications
+            </h1>
+            <Badge className="bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold">
+              Storefront /sell
+            </Badge>
+            {pendingCount > 0 && (
+              <Badge className="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
+                {pendingCount} Pending Review
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+            Review submissions from nurseries and growers who applied through your storefront collective.
+          </p>
+        </div>
+      </div>
+
+      {/* Main Container - Full Width */}
+      <Card className="shadow-xs border-zinc-200/80 bg-white overflow-hidden">
+        <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between">
+          <CardTitle className="text-base sm:text-lg font-semibold text-zinc-950 flex items-center gap-2">
+            Applicant Submissions
+            <span className="text-xs font-normal text-zinc-400">({applications.length} total)</span>
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="h-44 flex flex-col items-center justify-center text-center p-6">
+              <Loader2 className="size-6 animate-spin text-zinc-400 mb-2" />
+              <p className="text-xs text-zinc-500">Loading partner applications...</p>
+            </div>
+          ) : applications.length === 0 ? (
+            <div className="h-44 flex flex-col items-center justify-center text-center p-6 text-zinc-500 text-xs space-y-1">
+              <Sprout className="size-8 text-zinc-300 stroke-[1.5]" />
+              <p className="font-medium text-zinc-700">No applications received yet</p>
+              <p className="text-zinc-400 text-[11px]">Submissions from your storefront /sell page will appear here.</p>
+            </div>
+          ) : (
+            <>
+              {/* DESKTOP TABLE VIEW (Visible on tablet & desktop) */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-zinc-50/60">
+                    <TableRow className="border-b border-zinc-100">
+                      <TableHead className="pl-6">Applicant & Nursery</TableHead>
+                      <TableHead>Type & Specialties</TableHead>
+                      <TableHead>Contact Info</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right pr-6">Decision Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y divide-zinc-100">
+                    {applications.map((app) => {
+                      const isBusy = processingId === app.id;
+                      const specialties = Array.isArray(app.specialties)
+                        ? app.specialties.join(", ")
+                        : "";
+
+                      return (
+                        <TableRow key={app.id} className="hover:bg-zinc-50/80 transition-colors">
+                          <TableCell className="pl-6 py-4">
+                            <p className="font-semibold text-zinc-900 text-sm leading-tight">{app.businessName}</p>
+                            <p className="text-xs text-zinc-500 mt-0.5">Owner: {app.ownerName}</p>
+                          </TableCell>
+
+                          <TableCell className="py-4">
+                            <p className="text-xs font-medium text-zinc-800">
+                              {app.businessType || "Boutique Grower"}
+                            </p>
+                            {specialties && (
+                              <p className="text-[11px] text-zinc-500 truncate max-w-[220px] mt-0.5">
+                                {specialties}
+                              </p>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="py-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-mono text-zinc-800">{app.phone}</span>
+                              <a
+                                href={`https://wa.me/${app.phone ? app.phone.replace(/[^0-9]/g, "") : ""}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-emerald-600 hover:text-emerald-700"
+                                title="Chat on WhatsApp"
+                              >
+                                <MessageCircle className="size-3.5" />
+                              </a>
+                            </div>
+                            <p className="text-[11px] text-zinc-500 mt-0.5">{app.email}</p>
+                          </TableCell>
+
+                          <TableCell className="py-4">
+                            <p className="text-xs text-zinc-700 font-medium">
+                              {app.city || "Local"}
+                            </p>
+                            <p className="text-[11px] text-zinc-400">
+                              {app.pincode ? `PIN: ${app.pincode}` : ""}
+                            </p>
+                          </TableCell>
+
+                          <TableCell className="py-4">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] font-medium uppercase tracking-wider ${
+                                app.status === "approved"
+                                  ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                                  : app.status === "rejected"
+                                  ? "text-rose-700 bg-rose-50 border-rose-200"
+                                  : "text-amber-700 bg-amber-50 border-amber-200"
+                              }`}
+                            >
+                              {app.status}
+                            </Badge>
+                          </TableCell>
+
+                          <TableCell className="text-right pr-6 py-4 space-x-1.5">
+                            {app.status === "pending" || app.status === "reviewed" ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-2xs"
+                                  disabled={isBusy}
+                                  onClick={() => handleApprove(app.id, app.businessName)}
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="size-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <UserPlus className="size-3.5 mr-1" /> Onboard
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 text-xs text-rose-600 hover:bg-rose-50 border-rose-200"
+                                  disabled={isBusy}
+                                  onClick={() => handleReject(app.id)}
+                                >
+                                  Reject
+                                </Button>
+                              </>
+                            ) : (
+                              <span className="text-xs text-zinc-400 italic">Onboarded</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* MOBILE CARDS VIEW (Clean, app-like native cards on smartphones) */}
+              <div className="md:hidden divide-y divide-zinc-100">
+                {applications.map((app) => {
+                  const isBusy = processingId === app.id;
+                  const specialties = Array.isArray(app.specialties) ? app.specialties : [];
+                  const cleanPhone = app.phone ? app.phone.replace(/[^0-9]/g, "") : "";
+
+                  return (
+                    <div key={app.id} className="p-4 space-y-3.5 bg-white">
+                      {/* Top Row: Business Name + Owner + Status */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-zinc-950 text-base leading-tight truncate">
+                            {app.businessName}
+                          </h3>
+                          <p className="text-xs text-zinc-500 mt-0.5">
+                            Applicant: <span className="font-medium text-zinc-700">{app.ownerName}</span>
+                          </p>
+                        </div>
+
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-medium uppercase tracking-wider shrink-0 ${
+                            app.status === "approved"
+                              ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                              : app.status === "rejected"
+                              ? "text-rose-700 bg-rose-50 border-rose-200"
+                              : "text-amber-700 bg-amber-50 border-amber-200"
+                          }`}
+                        >
+                          {app.status}
+                        </Badge>
+                      </div>
+
+                      {/* Location & Business Type */}
+                      <div className="flex items-center gap-2 text-xs flex-wrap">
+                        <span className="inline-flex items-center gap-1 bg-zinc-100 text-zinc-800 px-2.5 py-1 rounded-md text-[11px] font-medium">
+                          <MapPin className="size-3 text-zinc-500" />
+                          {app.city ? `${app.city}${app.pincode ? ` (${app.pincode})` : ""}` : "Local"}
+                        </span>
+                        <span className="bg-purple-50 text-purple-700 border border-purple-100 px-2 py-0.5 rounded text-[11px] font-medium">
+                          {app.businessType || "Nursery"}
+                        </span>
+                      </div>
+
+                      {/* Specialties Pill Badges */}
+                      {specialties.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {specialties.map((spec: string) => (
+                            <span
+                              key={spec}
+                              className="text-[10px] bg-zinc-50 text-zinc-600 px-2 py-0.5 rounded border border-zinc-200/70"
+                            >
+                              {spec}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Quick Contact Buttons Row */}
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <a
+                          href={`https://wa.me/${cleanPhone}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 text-xs font-medium text-emerald-700 hover:bg-emerald-100 active:scale-[0.98]"
+                        >
+                          <MessageCircle className="size-3.5 text-emerald-600" />
+                          WhatsApp
+                        </a>
+                        <a
+                          href={`tel:${app.phone}`}
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 hover:bg-zinc-50 active:scale-[0.98]"
+                        >
+                          <Phone className="size-3.5 text-zinc-500" />
+                          Call {app.phone}
+                        </a>
+                      </div>
+
+                      {/* Application Decision Actions */}
+                      {app.status === "pending" || app.status === "reviewed" ? (
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100">
+                          <Button
+                            className="h-10 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs active:scale-[0.98]"
+                            disabled={isBusy}
+                            onClick={() => handleApprove(app.id, app.businessName)}
+                          >
+                            {isBusy ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <UserPlus className="size-3.5 mr-1.5" /> Approve & Onboard
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="h-10 text-xs text-rose-600 hover:bg-rose-50 border-rose-200 active:scale-[0.98]"
+                            disabled={isBusy}
+                            onClick={() => handleReject(app.id)}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="pt-2 border-t border-zinc-100 text-center">
+                          <span className="text-xs text-zinc-400 italic">
+                            Decision already recorded ({app.status})
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

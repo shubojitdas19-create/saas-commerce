@@ -5,7 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgePercent,
+  BookOpen,
+  Building2,
   ExternalLink,
+  HelpCircle,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -18,6 +21,7 @@ import {
   Star,
   Store,
   Tags,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -58,16 +62,26 @@ const NAV_CATEGORIES: NavCategory[] = [
       { name: "Customers", href: "/dashboard/customers", icon: Users },
       { name: "Leads", href: "/dashboard/leads", icon: MessageSquare },
       { name: "Reviews", href: "/dashboard/reviews", icon: Star },
+      { name: "Community Clinic", href: "/dashboard/community", icon: HelpCircle },
     ],
   },
   {
     title: "Storefront",
     items: [
+      { name: "Journal & Blogs", href: "/dashboard/journal", icon: BookOpen },
       { name: "Design UI", href: "/dashboard/storefront", icon: Paintbrush },
       { name: "Settings", href: "/dashboard/settings", icon: Settings },
     ],
   },
 ];
+
+const MARKETPLACE_CATEGORY: NavCategory = {
+  title: "Marketplace",
+  items: [
+    { name: "Sellers", href: "/dashboard/sellers", icon: Building2 },
+    { name: "Applications", href: "/dashboard/sellers/applications", icon: UserPlus },
+  ],
+};
 
 const BOTTOM_NAV_ITEMS: NavItem[] = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -82,6 +96,8 @@ const MOBILE_MORE_ITEMS: NavItem[] = [
   { name: "Customers", href: "/dashboard/customers", icon: Users },
   { name: "Leads", href: "/dashboard/leads", icon: MessageSquare },
   { name: "Reviews", href: "/dashboard/reviews", icon: Star },
+  { name: "Community", href: "/dashboard/community", icon: HelpCircle },
+  { name: "Journal", href: "/dashboard/journal", icon: BookOpen },
   { name: "Design UI", href: "/dashboard/storefront", icon: Paintbrush },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
@@ -141,13 +157,25 @@ function VanijMark({ sizeClass = "size-8" }: { sizeClass?: string }) {
 function DesktopNavList({
   pathname,
   storeSlug,
+  storeModel = "single_vendor",
 }: {
   pathname: string;
   storeSlug: string;
+  storeModel?: string;
 }) {
+  const categories = storeModel === "marketplace"
+    ? [
+        NAV_CATEGORIES[0]!, // Overview
+        NAV_CATEGORIES[1]!, // Catalog
+        MARKETPLACE_CATEGORY, // Marketplace (Sellers, Applications)
+        NAV_CATEGORIES[2]!, // Audience
+        NAV_CATEGORIES[3]!, // Storefront
+      ]
+    : NAV_CATEGORIES;
+
   return (
     <nav aria-label="Store navigation" className="flex flex-col gap-3.5">
-      {NAV_CATEGORIES.map((category) => (
+      {categories.map((category) => (
         <div key={category.title} className="flex flex-col gap-0.5">
           <span className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
             {category.title}
@@ -199,12 +227,14 @@ export function TenantSidebar({
   logoUrl,
   customDomain,
   storeWebsiteUrl,
+  storeModel = "single_vendor",
 }: {
   storeSlug: string;
   storeName: string;
   logoUrl?: string | null;
   customDomain?: string | null;
   storeWebsiteUrl?: string | null;
+  storeModel?: string;
 }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -218,9 +248,14 @@ export function TenantSidebar({
         : `https://${customDomain}`
       : `/${storeSlug}`);
 
+  const effectiveMobileItems =
+    storeModel === "marketplace"
+      ? [...MOBILE_MORE_ITEMS, ...MARKETPLACE_CATEGORY.items]
+      : MOBILE_MORE_ITEMS;
+
   const isMoreActive =
     isMobileOpen ||
-    MOBILE_MORE_ITEMS.some((item) =>
+    effectiveMobileItems.some((item) =>
       isRouteActive(pathname, storeSlug, item.href)
     );
 
@@ -356,12 +391,12 @@ export function TenantSidebar({
               </button>
             </div>
 
-            {/* Symmetrical 2-Column Grid (7 secondary routes + Live Store = 8 tiles, zero scroll) */}
+            {/* Symmetrical 2-Column Grid */}
             <nav
               aria-label="Additional store pages"
               className="grid grid-cols-2 gap-2"
             >
-              {MOBILE_MORE_ITEMS.map((item) => {
+              {effectiveMobileItems.map((item) => {
                 const fullHref = `/${storeSlug}${item.href}`;
                 const isActive = isRouteActive(pathname, storeSlug, item.href);
                 const Icon = item.icon;
@@ -555,7 +590,7 @@ export function TenantSidebar({
 
         {/* Navigation Groups */}
         <div className="flex-1 overflow-y-auto px-3.5 py-2.5">
-          <DesktopNavList pathname={pathname} storeSlug={storeSlug} />
+          <DesktopNavList pathname={pathname} storeSlug={storeSlug} storeModel={storeModel} />
         </div>
 
         {/* Clean Single-Action Footer */}

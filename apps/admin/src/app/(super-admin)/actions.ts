@@ -20,7 +20,8 @@ export type DeployTenantInput = {
   adminPassword: string; 
   currency: string;
   plan: string;
-  isQuoteBased: boolean; // NEW: Toggle for Quote/Inquiry mode
+  isQuoteBased: boolean; // Toggle for Quote/Inquiry mode
+  storeModel?: "single_vendor" | "marketplace"; // Architecture: Standard vs Multi-Vendor Marketplace
 };
 
 // 1. FETCH ALL TENANTS
@@ -33,7 +34,8 @@ export async function getTenantsAction() {
         slug: stores.slug,
         currency: stores.currency,
         apiKey: stores.apiKey,
-        isQuoteBased: stores.isQuoteBased, // NEW: Fetch this setting
+        isQuoteBased: stores.isQuoteBased,
+        storeModel: stores.storeModel, // Fetch architecture model
         status: subscriptions.status,
         plan: subscriptions.plan,
         customDomain: storeSettings.customDomain,
@@ -74,7 +76,8 @@ export async function deployTenantAction(data: DeployTenantInput) {
       slug: data.slug,
       currency: data.currency,
       apiKey: apiKey,
-      isQuoteBased: data.isQuoteBased, // NEW: Save setting during creation
+      isQuoteBased: data.isQuoteBased,
+      storeModel: data.storeModel || "single_vendor",
     });
 
     await db.insert(users).values({
@@ -121,7 +124,8 @@ export async function updateTenantAction(payload: {
   currency: string;
   plan: string;
   status: string;
-  isQuoteBased: boolean; // NEW: Allow toggling later
+  isQuoteBased: boolean;
+  storeModel?: "single_vendor" | "marketplace";
 }) {
   try {
     // Update Store details
@@ -129,7 +133,8 @@ export async function updateTenantAction(payload: {
       name: payload.name,
       slug: payload.slug,
       currency: payload.currency,
-      isQuoteBased: payload.isQuoteBased, // NEW: Update the setting
+      isQuoteBased: payload.isQuoteBased,
+      ...(payload.storeModel ? { storeModel: payload.storeModel } : {}),
     }).where(eq(stores.id, payload.storeId));
 
     // Update Subscription details

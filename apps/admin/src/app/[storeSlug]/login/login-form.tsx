@@ -85,6 +85,14 @@ export default function LoginForm({
 
   // Synced infinite loop (resets cleanly on manual tap/click)
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const emailParam = params.get("email");
+      if (emailParam) setEmail(emailParam);
+    }
+  }, []);
+
+  useEffect(() => {
     if (isPaused) return;
     const timer = setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % HIGHLIGHTS.length);
@@ -106,7 +114,7 @@ export default function LoginForm({
       const result = await res.json();
 
       if (result.success) {
-        router.push(`/${storeSlug}/dashboard`);
+        router.push(result.redirectUrl || `/${storeSlug}/dashboard`);
       } else {
         setError(result.error || "Invalid email or password.");
         setErrorKey((k) => k + 1);
@@ -427,7 +435,7 @@ export default function LoginForm({
               Sign in to Vanij
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Enter your <strong className="font-semibold text-zinc-800">{storeName}</strong> administrator credentials to continue.
+              Enter your credentials for <strong className="font-semibold text-zinc-800">{storeName}</strong> to access the store admin or partner seller portal.
             </p>
           </div>
 

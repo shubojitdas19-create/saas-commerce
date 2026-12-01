@@ -22,6 +22,7 @@ export const stores = mysqlTable("stores", {
   currency: varchar("currency", { length: 10 }).default("INR").notNull(),
   apiKey: varchar("api_key", { length: 64 }).notNull().unique(),
   isQuoteBased: boolean("is_quote_based").default(false).notNull(), // NEW: Toggle for Quote flow
+  storeModel: mysqlEnum("store_model", ["single_vendor", "marketplace"]).default("single_vendor").notNull(), // "single_vendor" | "marketplace"
   googlePlaceId: varchar("google_place_id", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
@@ -36,8 +37,59 @@ export const users = mysqlTable("users", {
   name: varchar("name", { length: 191 }).notNull(),
   email: varchar("email", { length: 191 }).notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  role: mysqlEnum("role", ["super_admin", "tenant_admin", "customer"]).default("tenant_admin").notNull(),
+  role: mysqlEnum("role", ["super_admin", "tenant_admin", "seller", "customer"]).default("tenant_admin").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ---------------------------------------------------------
+// 2B. SELLERS / VENDORS (MARKETPLACE MODEL)
+// ---------------------------------------------------------
+export const sellers = mysqlTable("sellers", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
+  userId: varchar("user_id", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
+  name: varchar("name", { length: 191 }).notNull(),
+  slug: varchar("slug", { length: 191 }).notNull(),
+  logoUrl: text("logo_url"),
+  bannerUrl: text("banner_url"),
+  tagline: varchar("tagline", { length: 255 }),
+  bio: text("bio"),
+  specialty: varchar("specialty", { length: 191 }),
+  address: text("address"),
+  city: varchar("city", { length: 100 }),
+  state: varchar("state", { length: 100 }),
+  pincode: varchar("pincode", { length: 20 }),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 191 }),
+  commissionRate: decimal("commission_rate", { precision: 5, scale: 2 }).default("0.00").notNull(),
+  status: mysqlEnum("status", ["pending", "approved", "suspended", "rejected"]).default("pending").notNull(),
+  isVerified: boolean("is_verified").default(false).notNull(),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default("5.00").notNull(),
+  bankDetails: json("bank_details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+});
+
+// ---------------------------------------------------------
+// 2C. SELLER APPLICATIONS (PUBLIC /SELL ONBOARDING)
+// ---------------------------------------------------------
+export const sellerApplications = mysqlTable("seller_applications", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
+  businessName: varchar("business_name", { length: 191 }).notNull(),
+  ownerName: varchar("owner_name", { length: 191 }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull(),
+  email: varchar("email", { length: 191 }).notNull(),
+  businessType: varchar("business_type", { length: 100 }),
+  address: text("address"),
+  city: varchar("city", { length: 100 }),
+  pincode: varchar("pincode", { length: 20 }),
+  specialties: json("specialties"),
+  photos: json("photos"),
+  notes: text("notes"),
+  status: mysqlEnum("status", ["pending", "reviewed", "approved", "rejected"]).default("pending").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
 });
 
 // ---------------------------------------------------------
@@ -58,6 +110,7 @@ export const products = mysqlTable("products", {
   id: varchar("id", { length: 36 }).primaryKey(),
   storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
   categoryId: varchar("category_id", { length: 36 }).references(() => categories.id, { onDelete: "set null" }),
+  sellerId: varchar("seller_id", { length: 36 }).references(() => sellers.id, { onDelete: "set null" }), // Marketplace vendor attribution
   brand: varchar("brand", { length: 191 }), // NEW: Brand field
   name: varchar("name", { length: 191 }).notNull(),
   slug: varchar("slug", { length: 191 }).notNull(),
@@ -66,6 +119,7 @@ export const products = mysqlTable("products", {
   discountPrice: decimal("discount_price", { precision: 10, scale: 2 }),
   isFeatured: boolean("is_featured").default(false).notNull(),
   isArchived: boolean("is_archived").default(false).notNull(),
+  approvalStatus: mysqlEnum("approval_status", ["draft", "pending_review", "approved", "rejected"]).default("approved").notNull(),
   specifications: json("specifications"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
@@ -125,8 +179,10 @@ export const orderItems = mysqlTable("order_items", {
   orderId: varchar("order_id", { length: 36 }).notNull().references(() => orders.id, { onDelete: "cascade" }),
   productId: varchar("product_id", { length: 36 }).notNull().references(() => products.id),
   variantId: varchar("variant_id", { length: 36 }).references(() => productVariants.id),
+  sellerId: varchar("seller_id", { length: 36 }).references(() => sellers.id, { onDelete: "set null" }), // Individual vendor fulfillment
   quantity: int("quantity").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  fulfillmentStatus: mysqlEnum("fulfillment_status", ["pending", "processing", "dispatched", "delivered", "cancelled"]).default("pending").notNull(),
 });
 
 // ---------------------------------------------------------
@@ -242,6 +298,67 @@ export const passwordResets = mysqlTable("password_resets", {
 });
 
 // ---------------------------------------------------------
+// 15. COMMUNITY PLANT CARE CLINIC (Q&A)
+// ---------------------------------------------------------
+export const communityQuestions = mysqlTable("community_questions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
+  slug: varchar("slug", { length: 255 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  body: text("body").notNull(),
+  plantName: varchar("plant_name", { length: 191 }).notNull(),
+  topicId: varchar("topic_id", { length: 50 }).notNull().default("yellow-leaves"),
+  authorName: varchar("author_name", { length: 191 }).notNull(),
+  authorCity: varchar("author_city", { length: 191 }).default("Kolkata"),
+  photo: text("photo"),
+  upvotes: int("upvotes").default(1).notNull(),
+  isApproved: boolean("is_approved").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const communityAnswers = mysqlTable("community_answers", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  questionId: varchar("question_id", { length: 36 }).notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
+  authorName: varchar("author_name", { length: 191 }).notNull(),
+  authorCity: varchar("author_city", { length: 191 }),
+  body: text("body").notNull(),
+  photo: text("photo"),
+  upvotes: int("upvotes").default(0).notNull(),
+  isOfficialNursery: boolean("is_official_nursery").default(false).notNull(),
+  nurseryName: varchar("nursery_name", { length: 191 }),
+  nurseryAvatar: text("nursery_avatar"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ---------------------------------------------------------
+// 16. JOURNAL ARTICLES & PLANT CARE BLOGS
+// ---------------------------------------------------------
+export const journalArticles = mysqlTable("journal_articles", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
+  slug: varchar("slug", { length: 255 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  excerpt: text("excerpt").notNull(),
+  categoryId: varchar("category_id", { length: 50 }).notNull().default("seasonal-care"),
+  coverImage: text("cover_image").notNull(),
+  heroCaption: varchar("hero_caption", { length: 255 }),
+  authorName: varchar("author_name", { length: 191 }).notNull().default("Abhay Sen"),
+  authorRole: varchar("author_role", { length: 191 }).default("Founder & Master Grower"),
+  authorBio: text("author_bio"),
+  authorAvatar: text("author_avatar"),
+  readTime: varchar("read_time", { length: 50 }).default("4 min read"),
+  leadParagraph: text("lead_paragraph"),
+  bodyParagraphs: text("body_paragraphs"),
+  stepsHeading: varchar("steps_heading", { length: 255 }),
+  steps: text("steps"),
+  careTip: text("care_tip"),
+  featuredProductSlugs: text("featured_product_slugs"),
+  isPublished: boolean("is_published").default(true).notNull(),
+  publishedAt: timestamp("published_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ---------------------------------------------------------
 // RELATIONS
 // ---------------------------------------------------------
 export const storesRelations = relations(stores, ({ one, many }) => ({
@@ -249,12 +366,32 @@ export const storesRelations = relations(stores, ({ one, many }) => ({
   categories: many(categories),
   orders: many(orders),
   users: many(users),
+  sellers: many(sellers),
+  sellerApplications: many(sellerApplications),
   coupons: many(coupons),
   leads: many(leads),
   payments: many(payments),
   reviews: many(reviews), // <-- ADD THIS LINE
+  communityQuestions: many(communityQuestions),
+  journalArticles: many(journalArticles),
   subscription: one(subscriptions, { fields: [stores.id], references: [subscriptions.storeId] }),
   settings: one(storeSettings, { fields: [stores.id], references: [storeSettings.storeId] }),
+}));
+
+export const usersRelations = relations(users, ({ one }) => ({
+  store: one(stores, { fields: [users.storeId], references: [stores.id] }),
+  seller: one(sellers, { fields: [users.id], references: [sellers.userId] }),
+}));
+
+export const sellersRelations = relations(sellers, ({ one, many }) => ({
+  store: one(stores, { fields: [sellers.storeId], references: [stores.id] }),
+  user: one(users, { fields: [sellers.userId], references: [users.id] }),
+  products: many(products),
+  orderItems: many(orderItems),
+}));
+
+export const sellerApplicationsRelations = relations(sellerApplications, ({ one }) => ({
+  store: one(stores, { fields: [sellerApplications.storeId], references: [stores.id] }),
 }));
 
 export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
@@ -268,8 +405,16 @@ export const storeSettingsRelations = relations(storeSettings, ({ one }) => ({
 export const productsRelations = relations(products, ({ one, many }) => ({
   store: one(stores, { fields: [products.storeId], references: [stores.id] }),
   category: one(categories, { fields: [products.categoryId], references: [categories.id] }),
+  seller: one(sellers, { fields: [products.sellerId], references: [sellers.id] }),
   media: many(productMedia),
   variants: many(productVariants),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one }) => ({
+  order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),
+  product: one(products, { fields: [orderItems.productId], references: [products.id] }),
+  variant: one(productVariants, { fields: [orderItems.variantId], references: [productVariants.id] }),
+  seller: one(sellers, { fields: [orderItems.sellerId], references: [sellers.id] }),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -303,4 +448,17 @@ export const productVariantsRelations = relations(productVariants, ({ one }) => 
 
 export const reviewsRelations = relations(reviews, ({ one }) => ({
   store: one(stores, { fields: [reviews.storeId], references: [stores.id] }),
+}));
+
+export const communityQuestionsRelations = relations(communityQuestions, ({ one, many }) => ({
+  store: one(stores, { fields: [communityQuestions.storeId], references: [stores.id] }),
+  answers: many(communityAnswers),
+}));
+
+export const communityAnswersRelations = relations(communityAnswers, ({ one }) => ({
+  question: one(communityQuestions, { fields: [communityAnswers.questionId], references: [communityQuestions.id] }),
+}));
+
+export const journalArticlesRelations = relations(journalArticles, ({ one }) => ({
+  store: one(stores, { fields: [journalArticles.storeId], references: [stores.id] }),
 }));

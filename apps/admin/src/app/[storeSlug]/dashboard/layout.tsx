@@ -99,6 +99,7 @@ export default async function TenantDashboardLayout({
         logoUrl={currentStore.logoUrl} 
         customDomain={customDomain}
         storeWebsiteUrl={storeWebsiteUrl}
+        storeModel={currentStore.storeModel || "single_vendor"}
       />
       
       {/* 

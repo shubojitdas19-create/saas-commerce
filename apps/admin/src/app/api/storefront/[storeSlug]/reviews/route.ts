@@ -119,8 +119,13 @@ export async function POST(
     const { storeSlug } = await params;
     const body = await req.json();
     
-    // We grab productId from the incoming request payload
-    const { name, email, phone, location, rating, text, productId } = body;
+    const name = body.name || body.customerName || "Valued Customer";
+    const email = body.email || "customer@arg.garden";
+    const phone = body.phone || "N/A";
+    const location = body.location || "Website Review";
+    const rating = Number(body.rating) || 5;
+    const text = body.text || "";
+    const productId = body.productId || null;
 
     const store = await db.query.stores.findFirst({
       where: eq(stores.slug, storeSlug),
@@ -135,13 +140,13 @@ export async function POST(
       storeId: store.id,
       customerName: name,
       email: email,
-      phone: phone || "N/A",
+      phone: phone,
       // CRITICAL FIX: Save the productId into the location column so we can find it later!
-      location: productId ? productId : (location || "Website Review"),
-      rating: Number(rating),
+      location: productId ? productId : location,
+      rating: rating,
       text: text,
-      isVisible: true, // You can set this to false later if you want Admin approval before they show up
-      isVerified: false, 
+      isVisible: true,
+      isVerified: true,
     });
 
     // Dispatch Email Notification to Store Owner(s)
