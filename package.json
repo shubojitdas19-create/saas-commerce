@@ -1,14 +1,9 @@
 {
   "name": "saas-commerce",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
-  "packageManager": "bun@1.4.4",
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
+    "build": "command -v pnpm >/dev/null 2>&1 && turbo run build || npm --prefix apps/admin run build",
+    "dev": "command -v pnpm >/dev/null 2>&1 && turbo run dev || npm --prefix apps/admin run dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"
