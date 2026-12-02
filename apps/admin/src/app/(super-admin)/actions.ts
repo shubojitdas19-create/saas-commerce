@@ -143,26 +143,68 @@ export async function updateTenantAction(payload: {
       status: payload.status,
     }).where(eq(subscriptions.storeId, payload.storeId));
 
-    // Update Primary Admin details
-    const userUpdateData: any = {
-      name: payload.adminName,
-      email: payload.adminEmail,
-    };
+    // Update Primary Admin details (scoped strictly to this store's tenant_admin)
+    const normalizedEmail = payload.adminEmail.trim();
+    const trimmedName = payload.adminName.trim();
+    const trimmedPassword = payload.adminPassword?.trim() || "";
 
-    // Only hash and update the password if a new one was provided
-    if (payload.adminPassword && payload.adminPassword.trim() !== "") {
+    const existingAdmin = await db.query.users.findFirst({
+      where: and(
+        eq(users.storeId, payload.storeId),
+        eq(users.role, "tenant_admin")
+      ),
+    });
+
+    if (existingAdmin) {
+      const userUpdateData: {
+        name: string;
+        email: string;
+        passwordHash?: string;
+      } = {
+        name: trimmedName,
+        email: normalizedEmail,
+      };
+
+      // Only hash and update the password if a new one was provided
+      if (trimmedPassword !== "") {
+        const salt = await bcrypt.genSalt(10);
+        userUpdateData.passwordHash = await bcrypt.hash(trimmedPassword, salt);
+      }
+
+      await db
+        .update(users)
+        .set(userUpdateData)
+        .where(eq(users.id, existingAdmin.id));
+    } else if (trimmedPassword !== "") {
       const salt = await bcrypt.genSalt(10);
-      userUpdateData.passwordHash = await bcrypt.hash(payload.adminPassword, salt);
-    }
+      const passwordHash = await bcrypt.hash(trimmedPassword, salt);
 
-    await db.update(users)
-      .set(userUpdateData)
-      .where(eq(users.storeId, payload.storeId));
+      await db.insert(users).values({
+        id: crypto.randomUUID(),
+        storeId: payload.storeId,
+        name: trimmedName,
+        email: normalizedEmail,
+        passwordHash,
+        role: "tenant_admin",
+      });
+    } else {
+      return {
+        success: false,
+        error: "No primary admin account exists for this store yet. Enter a password to create one.",
+      };
+    }
 
     revalidatePath("/");
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Failed to update tenant:", error);
+    const code = error?.code || error?.cause?.code;
+    if (code === "ER_DUP_ENTRY") {
+      return {
+        success: false,
+        error: "That admin email or store slug is already in use by another account.",
+      };
+    }
     return { success: false, error: "Database update failed." };
   }
 }

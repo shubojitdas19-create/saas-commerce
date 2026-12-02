@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
 import { deployTenantAction, getTenantsAction, updateTenantAction } from "./actions";
 import { LaunchEmailModal } from "./launch-email-modal";
 
@@ -113,11 +114,10 @@ export default function SuperAdminOverview() {
   }, [activeEditModal]);
 
   const handleNameChange = (name: string, isEdit: boolean = false) => {
-    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
     if (isEdit) {
       setEditStoreName(name);
-      setEditStoreSlug(slug);
     } else {
+      const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
       setNewStoreName(name);
       setNewStoreSlug(slug);
     }
@@ -177,8 +177,9 @@ export default function SuperAdminOverview() {
     if (res.success) {
       await fetchStores();
       setActiveEditModal(null);
+      toast.success("Store details updated successfully.");
     } else {
-      alert("Failed to update store details.");
+      toast.error(res.error || "Failed to update store details.");
     }
     setIsDeploying(false);
   };
