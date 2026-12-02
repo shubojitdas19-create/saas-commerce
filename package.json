@@ -1,6 +1,7 @@
 {
   "name": "saas-commerce",
   "private": true,
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
     "build": "command -v pnpm >/dev/null 2>&1 && turbo run build || npm --prefix apps/admin run build",
     "dev": "command -v pnpm >/dev/null 2>&1 && turbo run dev || npm --prefix apps/admin run dev",
