@@ -163,7 +163,7 @@ function DesktopNavList({
   storeSlug: string;
   storeModel?: string;
 }) {
-  const categories = storeModel === "marketplace"
+  const categories = (storeModel === "marketplace"
     ? [
         NAV_CATEGORIES[0]!, // Overview
         NAV_CATEGORIES[1]!, // Catalog
@@ -171,7 +171,14 @@ function DesktopNavList({
         NAV_CATEGORIES[2]!, // Audience
         NAV_CATEGORIES[3]!, // Storefront
       ]
-    : NAV_CATEGORIES;
+    : NAV_CATEGORIES
+  ).map((cat) => ({
+    ...cat,
+    items:
+      storeSlug === "presentique"
+        ? cat.items.filter((it) => it.href !== "/dashboard/community")
+        : cat.items,
+  }));
 
   return (
     <nav aria-label="Store navigation" className="flex flex-col gap-3.5">
@@ -248,10 +255,11 @@ export function TenantSidebar({
         : `https://${customDomain}`
       : `/${storeSlug}`);
 
-  const effectiveMobileItems =
+  const effectiveMobileItems = (
     storeModel === "marketplace"
       ? [...MOBILE_MORE_ITEMS, ...MARKETPLACE_CATEGORY.items]
-      : MOBILE_MORE_ITEMS;
+      : MOBILE_MORE_ITEMS
+  ).filter((item) => storeSlug !== "presentique" || item.href !== "/dashboard/community");
 
   const isMoreActive =
     isMobileOpen ||
