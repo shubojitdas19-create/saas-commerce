@@ -182,6 +182,7 @@ export const orderItems = mysqlTable("order_items", {
   sellerId: varchar("seller_id", { length: 36 }).references(() => sellers.id, { onDelete: "set null" }), // Individual vendor fulfillment
   quantity: int("quantity").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  personalization: json("personalization"),
   fulfillmentStatus: mysqlEnum("fulfillment_status", ["pending", "processing", "dispatched", "delivered", "cancelled"]).default("pending").notNull(),
 });
 

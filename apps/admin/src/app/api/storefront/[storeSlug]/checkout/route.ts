@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { orders, orderItems, stores, payments, products } from "@repo/db";
+import { orders, orderItems, stores, payments, products, coupons } from "@repo/db";
 import { eq, inArray, and, or } from "drizzle-orm";
 import crypto from "crypto";
 import Razorpay from "razorpay";
@@ -37,6 +37,8 @@ export async function POST(
       shippingAddress,
       deliveryAddress,
       totalAmount,
+      promoCode,
+      deliverySpeed = "standard",
       items,
       paymentMethod = "COD", // Default to COD if the frontend doesn't specify
     } = body;
@@ -78,7 +80,116 @@ export async function POST(
     // 2. Generate a professional Order Number (e.g. ORD-A1B2C3)
     const orderId = crypto.randomUUID();
     const orderNumber = `ORD-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+    // 2.5 Validate Promo Code (if provided) and increment usage
+    let appliedPromo: { code: string; discountType: string; discountValue: number } | null = null;
+    if (typeof promoCode === "string" && promoCode.trim()) {
+      const normalizedCode = promoCode.trim().toUpperCase();
+      const coupon = await db.query.coupons.findFirst({
+        where: and(eq(coupons.storeId, store.id), eq(coupons.code, normalizedCode)),
+      });
+      if (!coupon) {
+        return NextResponse.json(
+          { success: false, error: `Invalid promo code: ${normalizedCode}` },
+          { status: 400, headers: { "Access-Control-Allow-Origin": "*" } }
+        );
+      }
+      if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+        return NextResponse.json(
+          { success: false, error: `Promo code ${normalizedCode} has expired` },
+          { status: 400, headers: { "Access-Control-Allow-Origin": "*" } }
+        );
+      }
+      if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
+        return NextResponse.json(
+          { success: false, error: `Promo code ${normalizedCode} usage limit reached` },
+          { status: 400, headers: { "Access-Control-Allow-Origin": "*" } }
+        );
+      }
+      appliedPromo = {
+        code: coupon.code,
+        discountType: coupon.discountType,
+        discountValue: Number(coupon.discountValue),
+      };
+      await db
+        .update(coupons)
+        .set({ usedCount: coupon.usedCount + 1 })
+        .where(eq(coupons.id, coupon.id));
+    }
     
+    let resolvedTotalAmount = Number(totalAmount || 0);
+    let sellerMap = new Map<string, string | null>();
+    let idMap = new Map<string, string>();
+    let verifiedPriceMap = new Map<string, number>();
+
+    if (items && items.length > 0) {
+      const productIds = items.map((it: any) => it.productId).filter(Boolean);
+      if (productIds.length > 0) {
+        const dbProducts = await db.query.products.findMany({
+          where: and(
+            eq(products.storeId, store.id),
+            or(inArray(products.id, productIds), inArray(products.slug, productIds))
+          ),
+          columns: { id: true, slug: true, sellerId: true, basePrice: true, discountPrice: true },
+          with: { variants: { columns: { id: true, priceOverride: true } } },
+        });
+        for (const p of dbProducts) {
+          sellerMap.set(p.id, p.sellerId);
+          sellerMap.set(p.slug, p.sellerId);
+          idMap.set(p.id, p.id);
+          idMap.set(p.slug, p.id);
+          const baseUnit = Number(p.discountPrice ?? p.basePrice ?? 0);
+          verifiedPriceMap.set(p.id, baseUnit);
+          verifiedPriceMap.set(p.slug, baseUnit);
+          for (const v of p.variants) {
+            if (v.priceOverride != null) {
+              verifiedPriceMap.set(`${p.id}:${v.id}`, Number(v.priceOverride));
+            }
+          }
+        }
+      }
+    }
+
+    if (storeSlug === "presentique") {
+      if (!Array.isArray(items) || items.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Cart items are required" },
+          { status: 400, headers: { "Access-Control-Allow-Origin": "*" } }
+        );
+      }
+      let serverSubtotal = 0;
+      let serverGiftWrap = 0;
+      for (const item of items) {
+        const qty = Math.max(1, Number(item.quantity || 1));
+        const realProdId = idMap.get(item.productId) || item.productId;
+        const unitPrice =
+          (item.variantId && verifiedPriceMap.get(`${realProdId}:${item.variantId}`)) ??
+          verifiedPriceMap.get(realProdId) ??
+          Number(item.price || 0);
+        item._verifiedPrice = unitPrice;
+        serverSubtotal += unitPrice * qty;
+        if (item.personalization?.giftWrap) {
+          serverGiftWrap += 99 * qty;
+        }
+      }
+
+      let serverDiscount = 0;
+      if (appliedPromo) {
+        serverDiscount =
+          appliedPromo.discountType === "percentage"
+            ? Math.round((serverSubtotal * appliedPromo.discountValue) / 100)
+            : Math.min(serverSubtotal, appliedPromo.discountValue);
+      }
+
+      const serverShipping =
+        deliverySpeed === "express" ? 149 : serverSubtotal >= 1499 ? 0 : 79;
+
+      resolvedTotalAmount = Math.max(
+        0,
+        serverSubtotal + serverGiftWrap - serverDiscount + serverShipping
+      );
+    }
+
     let razorpayOrderId = null;
 
     // 3. Handle Online Payment Initialization (Razorpay)
@@ -99,7 +210,7 @@ export async function POST(
 
         // Create the official transaction on Razorpay's servers (Amount must be in smallest currency unit)
         const rzpOrder = await rzp.orders.create({
-          amount: Math.round(Number(totalAmount) * 100), 
+          amount: Math.round(resolvedTotalAmount * 100), 
           currency: store.currency || "INR",
           receipt: orderNumber,
         });
@@ -113,7 +224,7 @@ export async function POST(
           orderId: orderId,
           provider: "razorpay",
           transactionId: razorpayOrderId,
-          amount: totalAmount.toString(),
+          amount: resolvedTotalAmount.toString(),
           currency: store.currency || "INR",
           status: "Pending",
         });
@@ -132,7 +243,7 @@ export async function POST(
       customerEmail: resolvedCustomerEmail,
       customerPhone: resolvedCustomerPhone,
       shippingAddress: resolvedShippingAddress,
-      totalAmount: totalAmount.toString(), 
+      totalAmount: resolvedTotalAmount.toString(), 
       status: "pending",
       paymentStatus: "unpaid",
       paymentMethod: paymentMethod === "ONLINE" ? "ONLINE" : "COD",
@@ -140,27 +251,9 @@ export async function POST(
 
     // 5. Save each product to the `order_items` table
     if (items && items.length > 0) {
-      const productIds = items.map((it: any) => it.productId).filter(Boolean);
-      let sellerMap = new Map<string, string | null>();
-      let idMap = new Map<string, string>();
-      if (productIds.length > 0) {
-        const dbProducts = await db.query.products.findMany({
-          where: and(
-            eq(products.storeId, store.id),
-            or(inArray(products.id, productIds), inArray(products.slug, productIds))
-          ),
-          columns: { id: true, slug: true, sellerId: true },
-        });
-        for (const p of dbProducts) {
-          sellerMap.set(p.id, p.sellerId);
-          sellerMap.set(p.slug, p.sellerId);
-          idMap.set(p.id, p.id);
-          idMap.set(p.slug, p.id);
-        }
-      }
-
       const itemsToInsert = items.map((item: any) => {
         const realProductId = idMap.get(item.productId) || item.productId;
+        const finalPrice = item._verifiedPrice ?? item.price;
         return {
           id: crypto.randomUUID(),
           orderId: orderId,
@@ -168,7 +261,8 @@ export async function POST(
           variantId: item.variantId || null,
           sellerId: item.sellerId || sellerMap.get(item.productId) || null,
           quantity: item.quantity,
-          price: item.price.toString(),
+          price: finalPrice.toString(),
+          personalization: item.personalization ?? null,
           fulfillmentStatus: "pending" as const,
         };
       });
@@ -190,7 +284,7 @@ export async function POST(
             customerEmail: resolvedCustomerEmail || undefined,
             customerPhone: resolvedCustomerPhone,
             shippingAddress: resolvedShippingAddress,
-            totalAmount,
+            totalAmount: resolvedTotalAmount,
             paymentMethod: paymentMethod === "ONLINE" ? "ONLINE" : "COD",
             items: items?.map((it: any) => ({
               name: it.name || it.title || "Product Item",

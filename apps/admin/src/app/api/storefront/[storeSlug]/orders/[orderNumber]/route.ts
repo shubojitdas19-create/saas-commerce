@@ -147,6 +147,7 @@ export async function GET(
             image: item.product?.media?.[0]?.url || "/images/placeholder.png",
             quantity: item.quantity,
             price: Number(item.price),
+            personalization: storeSlug === "presentique" ? item.personalization : undefined,
             fulfillmentStatus: item.fulfillmentStatus,
             seller: item.seller
               ? {

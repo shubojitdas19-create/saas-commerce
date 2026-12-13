@@ -189,6 +189,24 @@ export default function OrderDetailsPage({
                                   {item.variantTitle}
                                 </span>
                               )}
+                              {storeSlug === "presentique" && item.personalization && (
+                                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-zinc-700 whitespace-normal space-y-1">
+                                  {item.personalization.customText && (
+                                    <p><span className="font-semibold">Text:</span> {item.personalization.customText}</p>
+                                  )}
+                                  {item.personalization.giftWrap && (
+                                    <p><span className="font-semibold">Gift Wrap:</span> Yes</p>
+                                  )}
+                                  {item.personalization.giftMessage && (
+                                    <p><span className="font-semibold">Card:</span> {item.personalization.giftMessage}</p>
+                                  )}
+                                  {item.personalization.photoUrl && (
+                                    <a href={item.personalization.photoUrl} target="_blank" rel="noreferrer" className="inline-block font-semibold text-amber-800 underline">
+                                      View Uploaded Photo ({item.personalization.photoFileName || "Photo"})
+                                    </a>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -239,6 +257,24 @@ export default function OrderDetailsPage({
                           <span className="inline-block mt-1.5 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 border border-zinc-200">
                             {item.variantTitle}
                           </span>
+                        )}
+                        {storeSlug === "presentique" && item.personalization && (
+                          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-zinc-700 space-y-1">
+                            {item.personalization.customText && (
+                              <p><span className="font-semibold">Text:</span> {item.personalization.customText}</p>
+                            )}
+                            {item.personalization.giftWrap && (
+                              <p><span className="font-semibold">Gift Wrap:</span> Yes</p>
+                            )}
+                            {item.personalization.giftMessage && (
+                              <p><span className="font-semibold">Card:</span> {item.personalization.giftMessage}</p>
+                            )}
+                            {item.personalization.photoUrl && (
+                              <a href={item.personalization.photoUrl} target="_blank" rel="noreferrer" className="inline-block font-semibold text-amber-800 underline">
+                                View Photo ({item.personalization.photoFileName || "Photo"})
+                              </a>
+                            )}
+                          </div>
                         )}
                       </div>
                       <div className="flex items-center justify-between mt-3">
