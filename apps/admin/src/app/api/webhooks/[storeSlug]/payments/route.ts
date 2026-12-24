@@ -4,6 +4,7 @@ import { stores, storeSettings, payments, orders } from "@repo/db";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 import { decrypt } from "@/lib/encryption";
+import { dispatchOrderLifecycleComms } from "@/lib/store-comms";
 
 export async function POST(
   req: Request,
@@ -71,6 +72,22 @@ export async function POST(
             updatedAt: new Date() 
           })
           .where(eq(orders.id, paymentRecord.orderId));
+
+        const orderRecord = await db.query.orders.findFirst({
+          where: eq(orders.id, paymentRecord.orderId),
+        });
+        if (orderRecord) {
+          await dispatchOrderLifecycleComms(store.id, "payment_captured", {
+            orderNumber: orderRecord.orderNumber,
+            customerName: orderRecord.customerName,
+            customerEmail: orderRecord.customerEmail,
+            customerPhone: orderRecord.customerPhone,
+            totalAmount: orderRecord.totalAmount,
+            paymentMethod: "ONLINE (Razorpay)",
+            paymentRef: event.payload?.payment?.entity?.id || razorpayOrderId,
+            shippingAddress: orderRecord.shippingAddress,
+          });
+        }
       }
     }
 

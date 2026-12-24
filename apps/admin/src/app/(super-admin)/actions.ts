@@ -11,6 +11,7 @@ import {
   generateStoreLaunchHandoverHtml, 
   type StoreLaunchHandoverEmailOptions 
 } from "@/lib/email";
+import { requireSuperAdminAction } from "@/lib/super-admin-auth";
 
 export type DeployTenantInput = {
   name: string;
@@ -26,6 +27,7 @@ export type DeployTenantInput = {
 
 // 1. FETCH ALL TENANTS
 export async function getTenantsAction() {
+  await requireSuperAdminAction();
   try {
     const records = await db
       .select({
@@ -58,6 +60,7 @@ export async function getTenantsAction() {
 
 // 2. CREATE NEW TENANT
 export async function deployTenantAction(data: DeployTenantInput) {
+  await requireSuperAdminAction();
   try {
     const storeId = crypto.randomUUID();
     const userId = crypto.randomUUID();
@@ -127,6 +130,7 @@ export async function updateTenantAction(payload: {
   isQuoteBased: boolean;
   storeModel?: "single_vendor" | "marketplace";
 }) {
+  await requireSuperAdminAction();
   try {
     // Update Store details
     await db.update(stores).set({
@@ -211,6 +215,7 @@ export async function updateTenantAction(payload: {
 
 // 4. DISPATCH LAUNCH HANDOVER EMAIL (SUPER ADMIN)
 export async function sendLaunchHandoverEmailAction(payload: StoreLaunchHandoverEmailOptions) {
+  await requireSuperAdminAction();
   try {
     // 1. Synchronize credentials with the database:
     // Ensure the temporary password and login email in the email are saved to the store's tenant_admin user
@@ -244,6 +249,7 @@ export async function sendLaunchHandoverEmailAction(payload: StoreLaunchHandover
 
 // 5. GENERATE LAUNCH EMAIL PREVIEW HTML
 export async function getLaunchEmailPreviewAction(payload: StoreLaunchHandoverEmailOptions) {
+  await requireSuperAdminAction();
   try {
     const html = generateStoreLaunchHandoverHtml(payload);
     return { success: true, html };

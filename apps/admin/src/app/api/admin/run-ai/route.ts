@@ -3,17 +3,16 @@ import { db } from "@/lib/db";
 import { products, categories } from "@repo/db";
 import { eq, asc } from "drizzle-orm";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { requireSuperAdminApi } from "@/lib/super-admin-auth";
 
 // Allow the script to run for up to 5 minutes, but keep the standard Node runtime for MySQL
 export const maxDuration = 300; 
 
 const STORE_ID = "0d4aca38-0715-4478-9956-1d440931a6b3"; // BoiHut Store ID
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  if (searchParams.get("secret") !== "boihut-auto-sync") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET() {
+  const auth = await requireSuperAdminApi();
+  if (auth.response) return auth.response;
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
   const model = genAI.getGenerativeModel({ 

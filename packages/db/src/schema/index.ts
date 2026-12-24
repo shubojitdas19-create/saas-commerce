@@ -231,6 +231,18 @@ export const storeSettings = mysqlTable("store_settings", {
   gatewayKeyId: varchar("gateway_key_id", { length: 255 }), // Public API Key (safe for frontend)
   gatewaySecret: text("gateway_secret"), // Private API Secret (MUST BE ENCRYPTED IN DB)
   webhookSecret: text("webhook_secret"), // Webhook Verification Secret (MUST BE ENCRYPTED IN DB)
+
+  // NEW: Per-Store Branded Email & WhatsApp (Fast2SMS) Configuration
+  customFromName: varchar("custom_from_name", { length: 120 }),
+  customFromEmail: varchar("custom_from_email", { length: 191 }),
+  customReplyToEmail: varchar("custom_reply_to_email", { length: 191 }),
+  suppressVanijOrderEmail: boolean("suppress_vanij_order_email").default(false).notNull(),
+  resendApiKey: text("resend_api_key"), // Encrypted per-store Resend API key
+  whatsappProvider: varchar("whatsapp_provider", { length: 50 }).default("none").notNull(), // 'fast2sms', 'none'
+  fast2smsApiKey: text("fast2sms_api_key"), // Encrypted Fast2SMS API key
+  whatsappNumber: varchar("whatsapp_number", { length: 30 }),
+  whatsappPhoneNumberId: varchar("whatsapp_phone_number_id", { length: 100 }),
+  whatsappWabaId: varchar("whatsapp_waba_id", { length: 100 }),
   
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
@@ -458,6 +470,29 @@ export const communityQuestionsRelations = relations(communityQuestions, ({ one,
 
 export const communityAnswersRelations = relations(communityAnswers, ({ one }) => ({
   question: one(communityQuestions, { fields: [communityAnswers.questionId], references: [communityQuestions.id] }),
+}));
+
+// ---------------------------------------------------------
+// 19. STORE MESSAGES (BRANDED EMAIL & WHATSAPP INBOX / LOGS)
+// ---------------------------------------------------------
+export const storeMessages = mysqlTable("store_messages", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  storeId: varchar("store_id", { length: 36 }).notNull().references(() => stores.id, { onDelete: "cascade" }),
+  channel: varchar("channel", { length: 20 }).notNull(), // 'email' | 'whatsapp'
+  direction: varchar("direction", { length: 20 }).notNull(), // 'inbound' | 'outbound'
+  fromAddress: varchar("from_address", { length: 191 }).notNull(),
+  toAddress: varchar("to_address", { length: 191 }).notNull(),
+  subject: varchar("subject", { length: 255 }),
+  body: text("body").notNull(),
+  htmlBody: text("html_body"),
+  status: varchar("status", { length: 50 }).default("sent").notNull(),
+  externalId: varchar("external_id", { length: 191 }),
+  orderNumber: varchar("order_number", { length: 64 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const storeMessagesRelations = relations(storeMessages, ({ one }) => ({
+  store: one(stores, { fields: [storeMessages.storeId], references: [stores.id] }),
 }));
 
 export const journalArticlesRelations = relations(journalArticles, ({ one }) => ({

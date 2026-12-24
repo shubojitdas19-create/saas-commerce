@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { products } from "@repo/db";
 import { like, eq, and } from "drizzle-orm";
+import { requireSuperAdminApi } from "@/lib/super-admin-auth";
 
 // MUST UPDATE THIS TO YOUR BOIHUT STORE ID
 const STORE_ID = "0d4aca38-0715-4478-9956-1d440931a6b3"; 
 
 export async function POST(req: Request) {
+  const auth = await requireSuperAdminApi();
+  if (auth.response) return auth.response;
+
   try {
     const { mode } = await req.json();
 

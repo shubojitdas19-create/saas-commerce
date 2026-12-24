@@ -12,6 +12,7 @@ import {
 } from "@repo/db"; 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { dispatchOrderLifecycleComms } from "@/lib/store-comms";
 
 export async function updateOrderStatus(
   orderId: string, 
@@ -32,6 +33,27 @@ export async function updateOrderStatus(
     await db.update(orders)
       .set(updateData)
       .where(eq(orders.id, orderId));
+
+    if (newStatus === "shipped" || newStatus === "dispatched" || newStatus === "delivered") {
+      const orderRecord = await db.query.orders.findFirst({
+        where: eq(orders.id, orderId),
+      });
+      if (orderRecord) {
+        await dispatchOrderLifecycleComms(
+          orderRecord.storeId,
+          newStatus === "delivered" ? "order_delivered" : "order_shipped",
+          {
+            orderNumber: orderRecord.orderNumber,
+            customerName: orderRecord.customerName,
+            customerEmail: orderRecord.customerEmail,
+            customerPhone: orderRecord.customerPhone,
+            totalAmount: orderRecord.totalAmount,
+            paymentMethod: orderRecord.paymentMethod,
+            shippingAddress: orderRecord.shippingAddress,
+          }
+        );
+      }
+    }
 
     // Refresh the page data instantly
     revalidatePath(`/${storeSlug}/dashboard/orders`);

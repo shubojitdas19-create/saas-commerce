@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { products } from "@repo/db";
 import { like, eq } from "drizzle-orm";
+import { requireSuperAdminApi } from "@/lib/super-admin-auth";
 
 export async function POST(req: Request) {
+  const auth = await requireSuperAdminApi();
+  if (auth.response) return auth.response;
+
   try {
     const { mode } = await req.json(); // "scan" or "fix"
 

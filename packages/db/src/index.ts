@@ -19,7 +19,12 @@ const pool =
     uri: connectionUri,
     waitForConnections: true,
     connectionLimit: 10,
+    maxIdle: 5,
+    idleTimeout: 60000,
     queueLimit: 0,
+    connectTimeout: 20000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
   });
 
 if (process.env.NODE_ENV !== "production") globalForDb.conn = pool;

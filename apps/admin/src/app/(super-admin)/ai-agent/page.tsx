@@ -14,7 +14,7 @@ export default function AiAgentDashboard() {
 
     try {
       // Calls your new API route
-      const res = await fetch("/api/admin/run-ai?secret=boihut-auto-sync");
+      const res = await fetch("/api/admin/run-ai");
       const data = await res.json();
 
       if (data.logs) {

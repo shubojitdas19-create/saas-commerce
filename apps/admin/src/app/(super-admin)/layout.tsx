@@ -7,9 +7,10 @@ import {
   CreditCard, 
   Settings, 
   ShieldCheck,
-  Search,
-  Bell
+  LogOut
 } from "lucide-react";
+import { requireSuperAdmin } from "@/lib/super-admin-auth";
+import { logoutSuperAdminAction } from "@/app/admin-login/actions";
 
 const navigation = [
   { name: "Overview", href: "/", icon: LayoutDashboard },
@@ -19,11 +20,12 @@ const navigation = [
   { name: "System Settings", href: "/settings", icon: Settings },
 ];
 
-export default function SuperAdminLayout({
+export default async function SuperAdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const session = await requireSuperAdmin();
   return (
     <div className="flex min-h-screen bg-zinc-100/60">
       {/* Sidebar */}
@@ -63,16 +65,25 @@ export default function SuperAdminLayout({
         </div>
 
         {/* Footer Account Status */}
-        <div className="p-4 border-t border-zinc-200/80">
+        <div className="p-4 border-t border-zinc-200/80 space-y-2">
           <div className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-zinc-50 transition-colors">
             <div className="h-8 w-8 rounded-full bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center text-xs font-semibold shadow-sm">
-              V
+              {(session.name || session.email || "V").charAt(0).toUpperCase()}
             </div>
             <div className="truncate">
-              <p className="text-xs font-semibold text-zinc-900 leading-tight">Master Control</p>
-              <p className="text-[11px] text-zinc-500 font-mono">admin@ninthwave.in</p>
+              <p className="text-xs font-semibold text-zinc-900 leading-tight truncate">{session.name || "Master Control"}</p>
+              <p className="text-[11px] text-zinc-500 font-mono truncate">{session.email}</p>
             </div>
           </div>
+          <form action={logoutSuperAdminAction}>
+            <button
+              type="submit"
+              className="w-full flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </form>
         </div>
       </aside>
 

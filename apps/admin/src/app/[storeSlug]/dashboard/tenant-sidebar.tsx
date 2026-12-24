@@ -9,10 +9,13 @@ import {
   Building2,
   ExternalLink,
   HelpCircle,
+  Inbox,
   LayoutDashboard,
   Loader2,
   LogOut,
+  Mail,
   Menu,
+  MessageCircle,
   MessageSquare,
   Paintbrush,
   Settings,
@@ -25,14 +28,27 @@ import {
   Users,
   X,
 } from "lucide-react";
+import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "./actions";
 
+function WhatsAppLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <circle cx="16" cy="16" r="15" fill="#25D366" />
+      <path
+        fill="#FFFFFF"
+        d="M23.1 19.3c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.5-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4z"
+      />
+    </svg>
+  );
+}
+
 type NavItem = {
   name: string;
   href: string;
-  icon: LucideIcon;
+  icon: LucideIcon | ComponentType<{ className?: string }>;
 };
 
 type NavCategory = {
@@ -60,6 +76,8 @@ const NAV_CATEGORIES: NavCategory[] = [
     title: "Audience",
     items: [
       { name: "Customers", href: "/dashboard/customers", icon: Users },
+      { name: "Email Inbox", href: "/dashboard/email", icon: Mail },
+      { name: "WhatsApp", href: "/dashboard/whatsapp", icon: WhatsAppLogo },
       { name: "Leads", href: "/dashboard/leads", icon: MessageSquare },
       { name: "Reviews", href: "/dashboard/reviews", icon: Star },
       { name: "Community Clinic", href: "/dashboard/community", icon: HelpCircle },
@@ -94,6 +112,8 @@ const MOBILE_MORE_ITEMS: NavItem[] = [
   { name: "Categories", href: "/dashboard/categories", icon: Tags },
   { name: "Discounts", href: "/dashboard/discounts", icon: BadgePercent },
   { name: "Customers", href: "/dashboard/customers", icon: Users },
+  { name: "Email Inbox", href: "/dashboard/email", icon: Mail },
+  { name: "WhatsApp", href: "/dashboard/whatsapp", icon: WhatsAppLogo },
   { name: "Leads", href: "/dashboard/leads", icon: MessageSquare },
   { name: "Reviews", href: "/dashboard/reviews", icon: Star },
   { name: "Community", href: "/dashboard/community", icon: HelpCircle },

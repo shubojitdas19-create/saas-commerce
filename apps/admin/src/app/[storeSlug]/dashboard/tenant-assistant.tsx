@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 interface Message {
   id: string;
@@ -248,6 +249,8 @@ function VanijAnimatedAvatar({
 // ========================================================
 
 export function TenantAssistant({ storeSlug, storeName }: TenantAssistantProps) {
+  const pathname = usePathname();
+  const isCommsWorkspace = Boolean(pathname?.match(/\/dashboard\/(whatsapp|email|messages)/));
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -452,7 +455,7 @@ export function TenantAssistant({ storeSlug, storeName }: TenantAssistantProps) 
       {/* ======================================================== */}
       {/* 1. FLOATING ACTION TRIGGER (MOBILE & DESKTOP TUNED) */}
       {/* ======================================================== */}
-      {!isOpen && (
+      {!isOpen && !isCommsWorkspace && (
         <div className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-50 vanij-float-trigger">
           
           {/* 1. Mobile Trigger: Pure Animated Mascot ONLY (NO background box, NO green circle) */}

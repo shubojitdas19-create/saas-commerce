@@ -21,10 +21,11 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
   const store = await db.query.stores.findFirst({ where: eq(stores.slug, storeSlug) });
   if (!store) return <div className="flex min-h-[50vh] items-center justify-center text-zinc-500">Store not found.</div>;
 
-  // Fetch leads
+  // Fetch latest 50 leads for fast page load
   const storeLeads = await db.query.leads.findMany({
     where: eq(leads.storeId, store.id),
     orderBy: [desc(leads.createdAt)],
+    limit: 50,
   });
 
   // Modern SaaS Badges for Lead Status
@@ -47,9 +48,47 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
     }).format(new Date(date));
   };
 
+  const parseLeadDetails = (address: string, message?: string | null) => {
+    const addrParts = address.split("|").map((s) => s.trim()).filter(Boolean);
+    let cleanLocation = address;
+    let email: string | null = null;
+    if (addrParts.length > 1) {
+      const emailPart = addrParts.find((p) => p.toLowerCase().startsWith("email:"));
+      if (emailPart) email = emailPart.replace(/^email:\s*/i, "").trim();
+      cleanLocation = addrParts.filter((p) => !p.toLowerCase().startsWith("email:")).join(" • ");
+    }
+
+    if (!message || !message.includes("|")) {
+      return { cleanLocation, email, ticketId: null as string | null, pairs: [] as Array<{ label: string; value: string }>, rawMessage: message };
+    }
+
+    let working = message.trim();
+    let ticketId: string | null = null;
+    const ticketMatch = working.match(/^\[([A-Z0-9-]+)\]\s*/);
+    if (ticketMatch) {
+      ticketId = ticketMatch[1];
+      working = working.slice(ticketMatch[0].length);
+    }
+
+    const pairs = working
+      .split("|")
+      .map((seg) => seg.trim())
+      .map((seg) => {
+        const idx = seg.indexOf(":");
+        if (idx === -1) return null;
+        return {
+          label: seg.slice(0, idx).trim(),
+          value: seg.slice(idx + 1).trim(),
+        };
+      })
+      .filter((p): p is { label: string; value: string } => Boolean(p && p.value));
+
+    return { cleanLocation, email, ticketId, pairs, rawMessage: message };
+  };
+
   return (
     // FIX: Changed from "mx-auto w-full max-w-7xl..." to "w-full..."
-    <div className="w-full space-y-6 sm:space-y-8">
+    <div className="w-full space-y-6 sm:space-y-8 pb-24 md:pb-6">
       
       {/* Header & Controls */}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -87,37 +126,63 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
               MOBILE UI: Card-Based Layout
              ========================================= */}
           <div className="grid grid-cols-1 gap-4 md:hidden">
-            {storeLeads.map((lead) => (
+            {storeLeads.map((lead) => {
+              const parsed = parseLeadDetails(lead.address, lead.message);
+              return (
               <div key={lead.id} className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
                 
-                <div className="flex items-start justify-between border-b border-zinc-100 pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-full bg-zinc-100 font-semibold text-zinc-600">
+                <div className="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3.5">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-700">
                       {lead.name.charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <p className="font-bold text-zinc-950">{lead.name}</p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
-                        <Phone className="size-3" /> {lead.phone}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-sm text-zinc-950 break-words leading-snug">{lead.name}</p>
+                      <a href={`tel:${lead.phone}`} className="mt-1 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+                        <Phone className="size-3 shrink-0" />
+                        <span className="truncate">{lead.phone}</span>
+                      </a>
+                      {parsed.email && (
+                        <a href={`mailto:${parsed.email}`} className="mt-0.5 block text-[11px] text-zinc-500 break-all">
+                          {parsed.email}
+                        </a>
+                      )}
                     </div>
                   </div>
-                  {getStatusBadge(lead.status)}
+                  <div className="shrink-0">{getStatusBadge(lead.status)}</div>
                 </div>
                 
                 <div className="flex flex-col gap-3 text-sm text-zinc-600">
                   <div className="flex items-start gap-2">
                     <MapPin className="size-4 shrink-0 text-zinc-400 mt-0.5" />
-                    <span className="leading-relaxed">{lead.address}</span>
+                    <span className="leading-relaxed">{parsed.cleanLocation}</span>
                   </div>
                   
-                  {lead.message && (
-                    <div className="rounded-xl bg-zinc-50 p-3 border border-zinc-100">
-                      <p className="flex items-start gap-2 text-zinc-700 italic text-sm">
-                        <MessageSquare className="size-4 shrink-0 text-zinc-400 mt-0.5" />
-                        "{lead.message}"
-                      </p>
+                  {parsed.pairs.length > 0 ? (
+                    <div className="rounded-xl bg-zinc-50 p-3 border border-zinc-100 space-y-2">
+                      {parsed.ticketId && (
+                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-200/80 text-zinc-800">
+                          {parsed.ticketId}
+                        </span>
+                      )}
+                      <div className="grid grid-cols-1 gap-1.5 text-xs">
+                        {parsed.pairs.map((p, idx) => (
+                          <div key={idx} className="flex gap-1.5">
+                            <span className="font-semibold text-zinc-800 shrink-0">{p.label}:</span>
+                            <span className="text-zinc-600 break-words">{p.value}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
+                  ) : (
+                    lead.message && (
+                      <div className="rounded-xl bg-zinc-50 p-3 border border-zinc-100">
+                        <p className="flex items-start gap-2 text-zinc-700 italic text-sm">
+                          <MessageSquare className="size-4 shrink-0 text-zinc-400 mt-0.5" />
+                          "{lead.message}"
+                        </p>
+                      </div>
+                    )
                   )}
                 </div>
 
@@ -125,7 +190,8 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
                   <Clock className="size-3.5" /> Received {formatDate(lead.createdAt)}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* =========================================
@@ -142,8 +208,10 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {storeLeads.map((lead) => (
-                  <tr key={lead.id} className="group transition-colors hover:bg-zinc-50/50">
+                {storeLeads.map((lead) => {
+                  const parsed = parseLeadDetails(lead.address, lead.message);
+                  return (
+                  <tr key={lead.id} className="group transition-colors hover:bg-zinc-50/50 align-top">
                     
                     {/* Contact Details */}
                     <td className="px-6 py-4">
@@ -152,25 +220,48 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
                           {lead.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="flex flex-col">
-                          <p className="font-semibold text-zinc-950 truncate max-w-[150px]">{lead.name}</p>
+                          <p className="font-semibold text-zinc-950 truncate max-w-[160px]">{lead.name}</p>
                           <a href={`tel:${lead.phone}`} className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 transition-colors">
                             <Phone className="size-3" /> {lead.phone}
                           </a>
+                          {parsed.email && (
+                            <a href={`mailto:${parsed.email}`} className="mt-0.5 text-[11px] text-zinc-500 hover:text-zinc-900 truncate max-w-[190px]">
+                              {parsed.email}
+                            </a>
+                          )}
                         </div>
                       </div>
                     </td>
                     
                     {/* Address & Message */}
                     <td className="px-6 py-4 whitespace-normal">
-                      <div className="flex flex-col gap-2 max-w-sm">
-                        <p className="flex items-start gap-2 text-xs text-zinc-600 line-clamp-2">
+                      <div className="flex flex-col gap-2 max-w-md">
+                        <p className="flex items-start gap-2 text-xs text-zinc-600">
                           <MapPin className="size-3.5 shrink-0 text-zinc-400 mt-0.5" />
-                          {lead.address}
+                          <span>{parsed.cleanLocation}</span>
                         </p>
-                        {lead.message && (
-                          <p className="flex items-start gap-2 text-xs text-zinc-500 italic line-clamp-1 border-l-2 border-zinc-200 pl-2 ml-1">
-                            "{lead.message}"
-                          </p>
+                        {parsed.pairs.length > 0 ? (
+                          <div className="rounded-xl bg-zinc-50/90 border border-zinc-200/70 p-2.5 space-y-1.5">
+                            {parsed.ticketId && (
+                              <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-200/80 text-zinc-800">
+                                {parsed.ticketId}
+                              </span>
+                            )}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                              {parsed.pairs.map((p, idx) => (
+                                <div key={idx} className="min-w-0">
+                                  <span className="font-semibold text-zinc-800">{p.label}: </span>
+                                  <span className="text-zinc-600 break-words">{p.value}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          lead.message && (
+                            <p className="flex items-start gap-2 text-xs text-zinc-500 italic line-clamp-2 border-l-2 border-zinc-200 pl-2 ml-1">
+                              "{lead.message}"
+                            </p>
+                          )
                         )}
                       </div>
                     </td>
@@ -186,7 +277,8 @@ export default async function LeadsPage({ params }: { params: Promise<{ storeSlu
                     </td>
 
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

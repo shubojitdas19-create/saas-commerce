@@ -6,6 +6,7 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 import { decrypt } from "@/lib/encryption";
 import { sendNewOrderNotificationEmail, getStoreAdminEmails } from "@/lib/email";
+import { dispatchOrderLifecycleComms } from "@/lib/store-comms";
 
 // Handle CORS for cross-origin requests from your storefront
 export async function OPTIONS() {
@@ -270,31 +271,50 @@ export async function POST(
       await db.insert(orderItems).values(itemsToInsert);
     }
 
-    // 5.5. Dispatch Email Notification to Store Owner(s)
-    (async () => {
+    // 5.5. Dispatch Email / WhatsApp Notification (Branded or Default Vanij)
+    await (async () => {
       try {
-        const adminEmails = await getStoreAdminEmails(store.id);
-        if (adminEmails.length > 0) {
-          await sendNewOrderNotificationEmail({
-            toEmail: adminEmails,
-            storeName: store.name,
-            storeSlug: store.slug,
+        if (store.settings?.suppressVanijOrderEmail || store.settings?.customFromEmail || store.settings?.whatsappProvider === "fast2sms") {
+          await dispatchOrderLifecycleComms(store.id, "order_placed", {
             orderNumber,
             customerName: resolvedCustomerName,
-            customerEmail: resolvedCustomerEmail || undefined,
+            customerEmail: resolvedCustomerEmail,
             customerPhone: resolvedCustomerPhone,
-            shippingAddress: resolvedShippingAddress,
             totalAmount: resolvedTotalAmount,
             paymentMethod: paymentMethod === "ONLINE" ? "ONLINE" : "COD",
+            shippingAddress: resolvedShippingAddress,
             items: items?.map((it: any) => ({
               name: it.name || it.title || "Product Item",
               quantity: it.quantity || 1,
-              price: it.price || 0,
+              price: it._verifiedPrice ?? it.price ?? 0,
             })),
           });
         }
+
+        if (!store.settings?.suppressVanijOrderEmail) {
+          const adminEmails = await getStoreAdminEmails(store.id);
+          if (adminEmails.length > 0) {
+            await sendNewOrderNotificationEmail({
+              toEmail: adminEmails,
+              storeName: store.name,
+              storeSlug: store.slug,
+              orderNumber,
+              customerName: resolvedCustomerName,
+              customerEmail: resolvedCustomerEmail || undefined,
+              customerPhone: resolvedCustomerPhone,
+              shippingAddress: resolvedShippingAddress,
+              totalAmount: resolvedTotalAmount,
+              paymentMethod: paymentMethod === "ONLINE" ? "ONLINE" : "COD",
+              items: items?.map((it: any) => ({
+                name: it.name || it.title || "Product Item",
+                quantity: it.quantity || 1,
+                price: it.price || 0,
+              })),
+            });
+          }
+        }
       } catch (emailErr) {
-        console.error("Failed to dispatch order notification email:", emailErr);
+        console.error("Failed to dispatch order notification:", emailErr);
       }
     })();
 
