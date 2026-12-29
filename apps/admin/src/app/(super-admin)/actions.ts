@@ -11,6 +11,10 @@ import {
   generateStoreLaunchHandoverHtml, 
   type StoreLaunchHandoverEmailOptions 
 } from "@/lib/email";
+import {
+  sendStoreHandoverWhatsApp,
+  type StoreHandoverWhatsAppOptions,
+} from "@/lib/platform-whatsapp";
 import { requireSuperAdminAction } from "@/lib/super-admin-auth";
 
 export type DeployTenantInput = {
@@ -255,5 +259,19 @@ export async function getLaunchEmailPreviewAction(payload: StoreLaunchHandoverEm
     return { success: true, html };
   } catch (error: any) {
     return { success: false, error: "Failed to render preview." };
+  }
+}
+
+// 6. DISPATCH STORE LIVE HANDOVER WHATSAPP (SUPER ADMIN)
+export async function sendHandoverWhatsAppAction(payload: StoreHandoverWhatsAppOptions) {
+  await requireSuperAdminAction();
+  try {
+    return await sendStoreHandoverWhatsApp(payload);
+  } catch (error: any) {
+    console.error("Failed to send handover WhatsApp:", error);
+    return {
+      success: false,
+      error: error?.message || "Failed to dispatch handover WhatsApp message.",
+    };
   }
 }

@@ -17,6 +17,13 @@ export const ourFileRouter: FileRouter = {
       console.log("Handover attachment uploaded:", file.name, file.url);
       return { url: file.url, name: file.name, size: file.size };
     }),
+
+  // Define a route for WhatsApp handover header images
+  whatsappHeaderImage: f({ image: { maxFileSize: "16MB", maxFileCount: 1 } })
+    .onUploadComplete(async ({ file }) => {
+      console.log("WhatsApp header image uploaded:", file.name, file.url);
+      return { url: file.url };
+    }),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

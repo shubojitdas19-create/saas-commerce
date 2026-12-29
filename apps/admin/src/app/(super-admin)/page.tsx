@@ -29,6 +29,7 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { deployTenantAction, getTenantsAction, updateTenantAction } from "./actions";
 import { LaunchEmailModal } from "./launch-email-modal";
+import { HandoverWhatsAppModal, WhatsAppIcon } from "./handover-whatsapp-modal";
 
 type StoreRecord = {
   id: string;
@@ -57,6 +58,7 @@ export default function SuperAdminOverview() {
   const [activeKeyModal, setActiveKeyModal] = useState<StoreRecord | null>(null);
   const [activeEditModal, setActiveEditModal] = useState<StoreRecord | null>(null);
   const [activeLaunchEmailModal, setActiveLaunchEmailModal] = useState<StoreRecord | null>(null);
+  const [activeHandoverWhatsAppModal, setActiveHandoverWhatsAppModal] = useState<StoreRecord | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   // Form State (Create)
@@ -460,6 +462,15 @@ export default function SuperAdminOverview() {
                             <Send className="h-3 w-3 text-indigo-600" />
                             <span>Handover Email</span>
                           </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 transition-all shadow-2xs"
+                            onClick={() => setActiveHandoverWhatsAppModal(store)}
+                            title="Send Store Live Handover WhatsApp"
+                          >
+                            <WhatsAppIcon className="h-4 w-4" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="h-8 w-8 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100" onClick={() => setActiveEditModal(store)} title="Edit Store">
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -634,6 +645,13 @@ export default function SuperAdminOverview() {
         onSuccess={() => {
           fetchStores();
         }}
+      />
+
+      {/* Official Store Live Handover WhatsApp Modal */}
+      <HandoverWhatsAppModal
+        store={activeHandoverWhatsAppModal}
+        isOpen={!!activeHandoverWhatsAppModal}
+        onClose={() => setActiveHandoverWhatsAppModal(null)}
       />
     </div>
   );
