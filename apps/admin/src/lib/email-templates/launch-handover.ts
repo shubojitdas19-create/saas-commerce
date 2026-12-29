@@ -9,7 +9,8 @@ export type HostingSetupType = "vanij_managed" | "client_managed";
 
 export interface HandoverAttachment {
   name: string;
-  url: string;
+  url?: string;
+  content?: string;
   size?: number;
 }
 
@@ -409,9 +410,7 @@ export function generateStoreLaunchHandoverHtml(options: StoreLaunchHandoverEmai
                               📄 ${att.name} ${att.size ? `<span style="font-size: 11px; font-weight: normal; color: #64748b;">(${formatBytes(att.size)})</span>` : ""}
                             </td>
                             <td align="right" valign="middle">
-                              <a href="${att.url}" target="_blank" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; color: #4f46e5; text-decoration: none; background-color: #eef2ff; padding: 4px 10px; border-radius: 6px; display: inline-block;">
-                                Download ↗
-                              </a>
+                              ${att.url ? `<a href="${att.url}" target="_blank" style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; color: #4f46e5; text-decoration: none; background-color: #eef2ff; padding: 4px 10px; border-radius: 6px; display: inline-block;">Download ↗</a>` : `<span style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; color: #059669; background-color: #ecfdf5; padding: 4px 10px; border-radius: 6px; display: inline-block;">Attached</span>`}
                             </td>
                           </tr>
                         </table>
@@ -482,6 +481,35 @@ export function generateStoreLaunchHandoverHtml(options: StoreLaunchHandoverEmai
                   </tr>
                 </table>
 
+              </div>
+            </td>
+          </tr>
+
+          <!-- SECTION 5: Important Post-Launch Checklist (Action Required) -->
+          <tr>
+            <td class="email-body-pad" style="padding: 0 36px 28px 36px;">
+              <div style="border-radius: 16px; border: 1px solid #fde68a; background-color: #fffbeb; padding: 24px;">
+                <div style="display: flex; align-items: center; margin-bottom: 12px;">
+                  <span style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 800; color: #92400e; background-color: #fef3c7; border: 1px solid #fcd34d; padding: 3px 10px; border-radius: 6px; margin-right: 8px;">
+                    5
+                  </span>
+                  <h2 style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 800; color: #0f172a; margin: 0;">
+                    Important Action Items Before Promotion
+                  </h2>
+                </div>
+
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td style="padding: 8px 0; border-bottom: 1px solid #fde68a; font-family: 'Inter', sans-serif; font-size: 12.5px; color: #451a03; line-height: 20px;">
+                      ⚖️ <strong>Review Privacy &amp; Legal Pages with a Legal Advisor:</strong> The Privacy Policy, Return &amp; Refund Policy, Shipping Policy, and Terms &amp; Conditions currently on your website are provided as an <strong>initial first draft</strong>. Please review them carefully and have them verified or rewritten by a qualified legal advisor so they accurately reflect your store&apos;s policies and comply with applicable laws.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 8px 0; font-family: 'Inter', sans-serif; font-size: 12.5px; color: #451a03; line-height: 20px;">
+                      🛍️ <strong>Update Website with Live &amp; Actual Products:</strong> Please log in to your Admin Portal and update the catalog with your <strong>live, actual products</strong>, real product photos, current prices, available sizes, and stock quantities (replacing any initial demo/sample products).
+                    </td>
+                  </tr>
+                </table>
               </div>
             </td>
           </tr>

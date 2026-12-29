@@ -960,10 +960,10 @@ export async function sendStoreLaunchHandoverEmail(options: StoreLaunchHandoverE
   const html = generateStoreLaunchHandoverHtml(options);
   const fromEmail = process.env.RESEND_FROM_EMAIL || "Vanij <notifications@ninthwave.in>";
 
-  // Resend accepts { filename: string, path: string } for remote URLs
+  // Resend accepts { filename: string, path: string } or { filename: string, content: string }
   const emailAttachments = attachments.map((att) => ({
     filename: att.name,
-    path: att.url,
+    ...(att.content ? { content: att.content } : { path: att.url }),
   }));
 
   return dispatchEmail({
