@@ -1,10 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { db } from "@/lib/db";
-import { stores, sellers, sellerApplications } from "@repo/db";
+import { stores, sellers, sellerApplications, users } from "@repo/db";
 import { eq, and, desc } from "drizzle-orm";
+import { decrypt } from "@/lib/encryption";
+import { sendStoreEmail } from "@/lib/store-comms";
 
 export async function getSellerApplicationsAction(storeSlug: string) {
   try {
@@ -93,6 +96,19 @@ export async function approveAndOnboardSellerAction(
       ? app.specialties.join(", ")
       : "";
 
+    const existingSellers = await db.query.sellers.findMany({
+      where: eq(sellers.storeId, store.id),
+      columns: { id: true },
+    });
+    const seq = String(existingSellers.length + 1).padStart(3, "0");
+    const yearShort = String(new Date().getFullYear() + 1).slice(-2);
+    const prefix = storeSlug === "abhays-roof-garden" ? "ARGws" : storeSlug.slice(0, 3).toUpperCase();
+    const sellerCode = `${prefix}/${yearShort}/${seq}`;
+
+    const photosObj = (app.photos && typeof app.photos === "object" && !Array.isArray(app.photos)
+      ? app.photos
+      : null) as { kyc?: Record<string, unknown> } | null;
+
     await db.insert(sellers).values({
       id: sellerId,
       storeId: store.id,
@@ -104,9 +120,14 @@ export async function approveAndOnboardSellerAction(
       pincode: app.pincode || null,
       phone: app.phone,
       email: app.email,
-      commissionRate: "10.00",
+      commissionRate: storeSlug === "abhays-roof-garden" ? "15.00" : "10.00",
       status: "approved",
       isVerified: true,
+      bankDetails: {
+        sellerCode,
+        kyc: photosObj?.kyc || null,
+        renewalDueAt: `${new Date().getFullYear() + 1}-12-31`,
+      },
     });
 
     // 2. Mark application as approved
@@ -115,11 +136,78 @@ export async function approveAndOnboardSellerAction(
       .set({ status: "approved" })
       .where(eq(sellerApplications.id, applicationId));
 
+    if (app.email) {
+      try {
+        await sendStoreEmail({
+          storeId: store.id,
+          to: app.email,
+          subject: `Seller Application Approved — Your Seller ID: ${sellerCode}`,
+          html: `<div style="font-family: Arial, sans-serif; padding: 20px;"><h2>Welcome to ${app.businessName}!</h2><p>Your seller application has been approved.</p><p><strong>Your Official Seller ID:</strong> <code>${sellerCode}</code></p><p>Please quote this Seller ID when listing products or contacting support.</p></div>`,
+          textBody: `Your seller application is approved. Your Seller ID is ${sellerCode}.`,
+        });
+      } catch (e) {
+        console.error("Failed to send seller approval email:", e);
+      }
+    }
+
     revalidatePath(`/${storeSlug}/dashboard/sellers`);
     revalidatePath(`/${storeSlug}/dashboard/sellers/applications`);
-    return { success: true, sellerId };
+    return { success: true, sellerId, sellerCode };
   } catch (error) {
     console.error("Failed to onboard seller:", error);
     return { success: false, error: "Failed to onboard applicant." };
+  }
+}
+
+export async function getDecryptedAadhaarAction(
+  storeSlug: string,
+  applicationId: string
+) {
+  try {
+    const cookieStore = await cookies();
+    const userId = cookieStore.get("tenant_session")?.value;
+    if (!userId) return { success: false, error: "Unauthorized" };
+
+    const store = await db.query.stores.findFirst({
+      where: eq(stores.slug, storeSlug),
+      columns: { id: true },
+    });
+    if (!store) return { success: false, error: "Store not found." };
+
+    const adminUser = await db.query.users.findFirst({
+      where: and(eq(users.id, userId), eq(users.storeId, store.id)),
+      columns: { id: true },
+    });
+    if (!adminUser) return { success: false, error: "Forbidden" };
+
+    const app = await db.query.sellerApplications.findFirst({
+      where: and(
+        eq(sellerApplications.id, applicationId),
+        eq(sellerApplications.storeId, store.id)
+      ),
+    });
+    if (!app) return { success: false, error: "Application not found." };
+
+    const photosObj = (app.photos && typeof app.photos === "object" && !Array.isArray(app.photos)
+      ? app.photos
+      : null) as { kyc?: Record<string, any> } | null;
+    const kyc = photosObj?.kyc;
+    if (!kyc) return { success: false, error: "No KYC/Aadhaar record attached." };
+
+    const aadhaarNumber = kyc.encryptedAadhaarNumber ? decrypt(String(kyc.encryptedAadhaarNumber)) : null;
+    const aadhaarDocUrl = kyc.encryptedAadhaarDocUrl ? decrypt(String(kyc.encryptedAadhaarDocUrl)) : null;
+
+    return {
+      success: true,
+      data: {
+        aadhaarNumber,
+        aadhaarLast4: kyc.aadhaarLast4 || null,
+        aadhaarDocUrl,
+        termsAcceptedAt: kyc.termsAcceptedAt || null,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to decrypt KYC:", error);
+    return { success: false, error: "Failed to decrypt KYC record." };
   }
 }

@@ -35,6 +35,7 @@ export async function updateProductAction(
     compareAtPrice: string;
     status: string;
     categoryId: string;
+    isFeatured?: boolean;
     specifications: { label: string; value: string }[];
     images: string[];
     // NEW: Capture variants with image linking index
@@ -56,6 +57,7 @@ export async function updateProductAction(
       basePrice: payload.basePrice,
       discountPrice: payload.compareAtPrice || null,
       isArchived: payload.status === "draft",
+      isFeatured: Boolean(payload.isFeatured),
       categoryId: payload.categoryId || null,
       specifications: payload.specifications,
     }).where(eq(products.id, productId));

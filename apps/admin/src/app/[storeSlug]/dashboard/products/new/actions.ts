@@ -35,6 +35,7 @@ export async function createProductAction(
     compareAtPrice: string;
     status: string;
     categoryId: string;
+    isFeatured?: boolean;
     specifications: { label: string; value: string }[];
     images: string[];
     variants: { title: string; sku: string; priceOverride: string; stockQuantity: string; attachedImageIndex: number }[];
@@ -70,7 +71,7 @@ export async function createProductAction(
       basePrice: payload.basePrice,
       discountPrice: payload.compareAtPrice || null,
       isArchived: payload.status === "draft",
-      isFeatured: false,
+      isFeatured: Boolean(payload.isFeatured),
       specifications: payload.specifications,
     });
 

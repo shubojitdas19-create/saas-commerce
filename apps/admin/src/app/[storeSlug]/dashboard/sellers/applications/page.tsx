@@ -18,6 +18,8 @@ import {
   ExternalLink,
   Sprout,
   Calendar,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +37,7 @@ import {
   getSellerApplicationsAction,
   updateApplicationStatusAction,
   approveAndOnboardSellerAction,
+  getDecryptedAadhaarAction,
 } from "./actions";
 
 export default function ApplicationsPage({
@@ -46,6 +49,31 @@ export default function ApplicationsPage({
   const [applications, setApplications] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [kycModal, setKycModal] = useState<{
+    open: boolean;
+    businessName: string;
+    aadhaarNumber: string | null;
+    aadhaarDocUrl: string | null;
+    termsAcceptedAt: string | null;
+  } | null>(null);
+  const [kycLoadingId, setKycLoadingId] = useState<string | null>(null);
+
+  const handleViewKyc = async (appId: string, businessName: string) => {
+    setKycLoadingId(appId);
+    const res = await getDecryptedAadhaarAction(storeSlug, appId);
+    setKycLoadingId(null);
+    if (res.success && res.data) {
+      setKycModal({
+        open: true,
+        businessName,
+        aadhaarNumber: res.data.aadhaarNumber,
+        aadhaarDocUrl: res.data.aadhaarDocUrl,
+        termsAcceptedAt: res.data.termsAcceptedAt,
+      });
+    } else {
+      toast.error(res.error || "Unable to load KYC details.");
+    }
+  };
 
   const loadApplications = async () => {
     setIsLoading(true);
@@ -220,6 +248,23 @@ export default function ApplicationsPage({
                           </TableCell>
 
                           <TableCell className="text-right pr-6 py-4 space-x-1.5">
+                            {(app.photos as any)?.kyc && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs border-zinc-200 text-zinc-700"
+                                disabled={kycLoadingId === app.id}
+                                onClick={() => handleViewKyc(app.id, app.businessName)}
+                              >
+                                {kycLoadingId === app.id ? (
+                                  <Loader2 className="size-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <ShieldCheck className="size-3.5 mr-1 text-emerald-600" /> View KYC
+                                  </>
+                                )}
+                              </Button>
+                            )}
                             {app.status === "pending" || app.status === "reviewed" ? (
                               <>
                                 <Button
@@ -376,6 +421,56 @@ export default function ApplicationsPage({
           )}
         </CardContent>
       </Card>
+
+      {kycModal?.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="size-5 text-emerald-600" />
+                <h3 className="font-semibold text-zinc-950">Confidential KYC — {kycModal.businessName}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKycModal(null)}
+                className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+              Sensitive PII: Decrypted for authenticated Store Admin verification only. Do not screenshot or share externally.
+            </div>
+            <div className="space-y-2 text-sm">
+              <div>
+                <span className="text-zinc-500">Aadhaar Number: </span>
+                <span className="font-mono font-semibold text-zinc-950">
+                  {kycModal.aadhaarNumber ? kycModal.aadhaarNumber.replace(/(\d{4})(\d{4})(\d{4})/, "$1-$2-$3") : "Not provided"}
+                </span>
+              </div>
+              {kycModal.termsAcceptedAt && (
+                <div className="text-xs text-zinc-500">
+                  T&amp;C Accepted: {new Date(kycModal.termsAcceptedAt).toLocaleString()}
+                </div>
+              )}
+              {kycModal.aadhaarDocUrl && (
+                <div className="pt-2">
+                  <img
+                    src={kycModal.aadhaarDocUrl}
+                    alt="Encrypted KYC Document"
+                    className="max-h-72 w-full rounded-lg border border-zinc-200 object-contain bg-zinc-50"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end pt-2">
+              <Button type="button" onClick={() => setKycModal(null)}>
+                Close Secure Viewer
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

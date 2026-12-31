@@ -58,11 +58,11 @@ export default function NewProductPage({ params }: { params: Promise<{ storeSlug
     compareAtPrice: "",
     status: "active",
     categoryId: "",
+    isFeatured: false,
   });
 
   const [specs, setSpecs] = useState([
-    { label: "Finish", value: "Smooth Matte / Velvet" },
-    { label: "Coverage", value: "120 - 140 sq.ft/liter" },
+    { label: "", value: "" },
   ]);
 
   // Enhanced Variant State
@@ -197,11 +197,11 @@ export default function NewProductPage({ params }: { params: Promise<{ storeSlug
               </div>
               <div className="space-y-2">
                 <Label htmlFor="brand" className="text-zinc-900 font-medium flex items-center">
-                  Brand / Manufacturer
-                  <InfoTooltip text="Use this to categorize products by their parent company (e.g., Asian Paints, Birla Opus). Customers can filter by this." />
+                  Brand / Vendor
+                  <InfoTooltip text="Optional brand, nursery, publisher, or manufacturer name. Customers can filter by this." />
                 </Label>
                 <Input 
-                  id="brand" placeholder="e.g. Asian Paints" className="bg-white"
+                  id="brand" placeholder="e.g. Store / Brand Name" className="bg-white"
                   value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
                 />
               </div>
@@ -412,7 +412,52 @@ export default function NewProductPage({ params }: { params: Promise<{ storeSlug
             </CardContent>
           </Card>
 
-          {/* ... (Specifications Card Remains the Same) ... */}
+          {/* Specifications */}
+          <Card className="shadow-sm border-zinc-200">
+            <CardHeader className="flex flex-row items-center justify-between pb-4">
+              <CardTitle className="text-lg flex items-center">
+                Specifications
+                <InfoTooltip text="Add key product attributes (e.g. Material, Sunlight, Pot Size, Weight)." />
+              </CardTitle>
+              <Button type="button" variant="outline" size="sm" onClick={() => setSpecs([...specs, { label: "", value: "" }])} className="h-8 text-xs bg-zinc-50 hover:bg-zinc-100">
+                <Plus className="h-3 w-3 mr-1" /> Add Row
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {specs.map((spec, index) => (
+                <div key={index} className="flex items-center gap-2 sm:gap-3">
+                  <Input
+                    placeholder="Label (e.g. Sunlight / Material)"
+                    value={spec.label}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSpecs((prev) => prev.map((item, i) => (i === index ? { ...item, label: val } : item)));
+                    }}
+                    className="bg-white border-zinc-200 w-1/3"
+                  />
+                  <Input
+                    placeholder="Value (e.g. Bright Indirect / Cotton)"
+                    value={spec.value}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSpecs((prev) => prev.map((item, i) => (i === index ? { ...item, value: val } : item)));
+                    }}
+                    className="bg-white border-zinc-200 flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={specs.length === 1 && !spec.label && !spec.value}
+                    onClick={() => setSpecs(specs.length > 1 ? specs.filter((_, i) => i !== index) : [{ label: "", value: "" }])}
+                    className="h-9 w-9 text-zinc-400 hover:text-red-600 hover:bg-red-50 shrink-0"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
 
         {/* Right Column: Status & Category */}
@@ -448,6 +493,21 @@ export default function NewProductPage({ params }: { params: Promise<{ storeSlug
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
                 </select>
+              </div>
+
+              <div className="pt-2 border-t border-zinc-200">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isFeatured}
+                    onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                  />
+                  <div>
+                    <span className="text-sm font-medium text-zinc-900 block">Best Seller (Featured)</span>
+                    <span className="text-xs text-zinc-500">Show this item in the storefront Bestsellers section.</span>
+                  </div>
+                </label>
               </div>
             </CardContent>
           </Card>

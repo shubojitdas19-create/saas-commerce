@@ -55,6 +55,7 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
     compareAtPrice: product.discountPrice || "",
     status: product.isArchived ? "draft" : "active",
     categoryId: product.categoryId || "",
+    isFeatured: Boolean(product.isFeatured),
   });
 
   function parseSpecifications(raw: any): { label: string; value: string }[] {
@@ -190,8 +191,8 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
                 <Input id="name" className="bg-white border-zinc-200 focus-visible:ring-1 focus-visible:ring-zinc-950" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="brand" className="text-zinc-900 font-medium flex items-center">Brand / Manufacturer<InfoTooltip text="Use this to categorize products by their parent company (e.g., Asian Paints, Birla Opus)." /></Label>
-                <Input id="brand" placeholder="e.g. Asian Paints" className="bg-white border-zinc-200 focus-visible:ring-1 focus-visible:ring-zinc-950" value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })} />
+                <Label htmlFor="brand" className="text-zinc-900 font-medium flex items-center">Brand / Vendor<InfoTooltip text="Optional brand, nursery, publisher, or manufacturer name." /></Label>
+                <Input id="brand" placeholder="e.g. Store / Brand Name" className="bg-white border-zinc-200 focus-visible:ring-1 focus-visible:ring-zinc-950" value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description" className="text-zinc-900 font-medium">Description</Label>
@@ -228,8 +229,8 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
             <CardContent className="space-y-3">
               {(Array.isArray(specs) ? specs : []).map((spec, index) => (
                 <div key={index} className="flex items-center gap-2 sm:gap-3">
-                  <Input placeholder="Label (e.g. Finish)" value={spec.label} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].label = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 w-1/3 focus-visible:ring-1 focus-visible:ring-zinc-950" />
-                  <Input placeholder="Value (e.g. Matte)" value={spec.value} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].value = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 flex-1 focus-visible:ring-1 focus-visible:ring-zinc-950" />
+                  <Input placeholder="Label (e.g. Sunlight / Material)" value={spec.label} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].label = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 w-1/3 focus-visible:ring-1 focus-visible:ring-zinc-950" />
+                  <Input placeholder="Value (e.g. Bright Indirect / Cotton)" value={spec.value} onChange={(e) => { const newSpecs = [...specs]; newSpecs[index].value = e.target.value; setSpecs(newSpecs); }} className="bg-white border-zinc-200 flex-1 focus-visible:ring-1 focus-visible:ring-zinc-950" />
                   <Button type="button" variant="ghost" size="icon" onClick={() => setSpecs(specs.filter((_, i) => i !== index))} className="h-9 w-9 text-zinc-400 hover:text-red-600 hover:bg-red-50 shrink-0"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
@@ -332,6 +333,20 @@ export default function EditProductForm({ storeSlug, product }: { storeSlug: str
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
                 </select>
+              </div>
+              <div className="pt-2 border-t border-zinc-200">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isFeatured}
+                    onChange={(e) => setFormData({ ...formData, isFeatured: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                  />
+                  <div>
+                    <span className="text-sm font-medium text-zinc-900 block">Best Seller (Featured)</span>
+                    <span className="text-xs text-zinc-500">Show this item in the storefront Bestsellers section.</span>
+                  </div>
+                </label>
               </div>
             </CardContent>
           </Card>
