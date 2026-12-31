@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
+import * as bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { stores, sellers, sellerApplications, users } from "@repo/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -109,9 +110,34 @@ export async function approveAndOnboardSellerAction(
       ? app.photos
       : null) as { kyc?: Record<string, unknown> } | null;
 
+    // Create or link Seller Portal login account
+    const loginEmail = app.email.trim().toLowerCase();
+    let userId: string | null = null;
+    let tempPassword: string | null = null;
+    const existingUser = await db.query.users.findFirst({
+      where: eq(users.email, loginEmail),
+    });
+    if (existingUser) {
+      userId = existingUser.id;
+    } else {
+      userId = crypto.randomUUID();
+      tempPassword = `Vanij@${crypto.randomBytes(4).toString("hex")}`;
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(tempPassword, salt);
+      await db.insert(users).values({
+        id: userId,
+        storeId: store.id,
+        name: app.businessName,
+        email: loginEmail,
+        passwordHash: hashedPassword,
+        role: "seller",
+      });
+    }
+
     await db.insert(sellers).values({
       id: sellerId,
       storeId: store.id,
+      userId,
       name: app.businessName,
       slug: cleanSlug,
       specialty: specialtiesList || app.businessType || "Partner Grower",
@@ -136,14 +162,16 @@ export async function approveAndOnboardSellerAction(
       .set({ status: "approved" })
       .where(eq(sellerApplications.id, applicationId));
 
+    const portalUrl = `https://vanij.ninthwave.in/${storeSlug}/login?email=${encodeURIComponent(loginEmail)}`;
+
     if (app.email) {
       try {
         await sendStoreEmail({
           storeId: store.id,
           to: app.email,
-          subject: `Seller Application Approved — Your Seller ID: ${sellerCode}`,
-          html: `<div style="font-family: Arial, sans-serif; padding: 20px;"><h2>Welcome to ${app.businessName}!</h2><p>Your seller application has been approved.</p><p><strong>Your Official Seller ID:</strong> <code>${sellerCode}</code></p><p>Please quote this Seller ID when listing products or contacting support.</p></div>`,
-          textBody: `Your seller application is approved. Your Seller ID is ${sellerCode}.`,
+          subject: `Seller Application Approved — Portal Login & Seller ID: ${sellerCode}`,
+          html: `<div style="font-family: Arial, sans-serif; padding: 20px; max-width: 560px;"><h2>Welcome, ${app.businessName}!</h2><p>Your seller application has been approved.</p><p><strong>Official Seller ID:</strong> <code>${sellerCode}</code></p><p><strong>Seller Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p><p><strong>Login Email:</strong> ${loginEmail}</p>${tempPassword ? `<p><strong>Temporary Password:</strong> <code>${tempPassword}</code></p>` : `<p>Use your existing account password to sign in.</p>`}<p>Please sign in to upload products and manage orders.</p></div>`,
+          textBody: `Your seller application is approved. Seller ID: ${sellerCode}. Login at ${portalUrl} with ${loginEmail}${tempPassword ? ` and temporary password ${tempPassword}` : ""}.`,
         });
       } catch (e) {
         console.error("Failed to send seller approval email:", e);
@@ -152,7 +180,14 @@ export async function approveAndOnboardSellerAction(
 
     revalidatePath(`/${storeSlug}/dashboard/sellers`);
     revalidatePath(`/${storeSlug}/dashboard/sellers/applications`);
-    return { success: true, sellerId, sellerCode };
+    return {
+      success: true,
+      sellerId,
+      sellerCode,
+      loginEmail,
+      tempPassword,
+      portalUrl,
+    };
   } catch (error) {
     console.error("Failed to onboard seller:", error);
     return { success: false, error: "Failed to onboard applicant." };

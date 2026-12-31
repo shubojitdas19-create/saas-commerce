@@ -57,6 +57,13 @@ export default function ApplicationsPage({
     termsAcceptedAt: string | null;
   } | null>(null);
   const [kycLoadingId, setKycLoadingId] = useState<string | null>(null);
+  const [onboardCreds, setOnboardCreds] = useState<{
+    name: string;
+    sellerCode: string;
+    loginEmail: string;
+    tempPassword: string | null;
+    portalUrl: string;
+  } | null>(null);
 
   const handleViewKyc = async (appId: string, businessName: string) => {
     setKycLoadingId(appId);
@@ -93,6 +100,15 @@ export default function ApplicationsPage({
     const res = await approveAndOnboardSellerAction(storeSlug, id);
     if (res.success) {
       toast.success(`Application approved! "${name}" added to Sellers Directory.`);
+      if (res.loginEmail && res.portalUrl) {
+        setOnboardCreds({
+          name,
+          sellerCode: res.sellerCode || "",
+          loginEmail: res.loginEmail,
+          tempPassword: res.tempPassword || null,
+          portalUrl: res.portalUrl,
+        });
+      }
       await loadApplications();
     } else {
       toast.error(res.error || "Failed to onboard applicant.");
@@ -438,6 +454,45 @@ export default function ApplicationsPage({
           )}
         </CardContent>
       </Card>
+
+      {onboardCreds && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 sm:p-6 shadow-2xl border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <h3 className="font-semibold text-zinc-950">Seller Portal Credentials — {onboardCreds.name}</h3>
+              <button type="button" onClick={() => setOnboardCreds(null)} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900">
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs text-zinc-600">
+              An approval email with these details has been sent to the seller. You can also copy and share them on WhatsApp:
+            </p>
+            <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3.5 text-xs space-y-2">
+              <div><span className="text-zinc-500">Seller ID:</span> <span className="font-mono font-bold text-zinc-950">{onboardCreds.sellerCode}</span></div>
+              <div><span className="text-zinc-500">Portal URL:</span> <span className="font-mono break-all text-zinc-900">{onboardCreds.portalUrl}</span></div>
+              <div><span className="text-zinc-500">Login Email:</span> <span className="font-mono text-zinc-900">{onboardCreds.loginEmail}</span></div>
+              <div>
+                <span className="text-zinc-500">Temporary Password:</span>{" "}
+                <span className="font-mono font-semibold text-zinc-950">{onboardCreds.tempPassword || "(Existing user password)"}</span>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const text = `Welcome ${onboardCreds.name}!\nSeller ID: ${onboardCreds.sellerCode}\nPortal: ${onboardCreds.portalUrl}\nEmail: ${onboardCreds.loginEmail}${onboardCreds.tempPassword ? `\nPassword: ${onboardCreds.tempPassword}` : ""}`;
+                  navigator.clipboard.writeText(text);
+                  toast.success("Credentials copied to clipboard!");
+                }}
+              >
+                Copy Details
+              </Button>
+              <Button type="button" onClick={() => setOnboardCreds(null)}>Done</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {kycModal?.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
