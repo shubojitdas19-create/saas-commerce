@@ -307,8 +307,25 @@ export default function ApplicationsPage({
                                   Reject
                                 </Button>
                               </>
+                            ) : app.status === "approved" && !app.hasSellerProfile ? (
+                              <Button
+                                size="sm"
+                                className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-2xs"
+                                disabled={isBusy}
+                                onClick={() => handleApprove(app.id, app.businessName)}
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="size-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <UserPlus className="size-3.5 mr-1" /> Complete Onboarding
+                                  </>
+                                )}
+                              </Button>
                             ) : (
-                              <span className="text-xs text-zinc-400 italic">Onboarded</span>
+                              <span className="text-xs text-zinc-400 italic">
+                                {app.status === "approved" ? "Onboarded" : "Declined"}
+                              </span>
                             )}
                           </TableCell>
                         </TableRow>
@@ -439,10 +456,26 @@ export default function ApplicationsPage({
                             Decline
                           </Button>
                         </div>
+                      ) : app.status === "approved" && !app.hasSellerProfile ? (
+                        <div className="pt-2 border-t border-zinc-100">
+                          <Button
+                            className="w-full h-10 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs active:scale-[0.98]"
+                            disabled={isBusy}
+                            onClick={() => handleApprove(app.id, app.businessName)}
+                          >
+                            {isBusy ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <UserPlus className="size-3.5 mr-1.5" /> Complete Onboarding
+                              </>
+                            )}
+                          </Button>
+                        </div>
                       ) : (
                         <div className="pt-2 border-t border-zinc-100 text-center">
                           <span className="text-xs text-zinc-400 italic">
-                            Decision already recorded ({app.status})
+                            {app.status === "approved" ? "Onboarded" : `Decision already recorded (${app.status})`}
                           </span>
                         </div>
                       )}

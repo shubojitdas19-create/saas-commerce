@@ -21,12 +21,30 @@ export async function getSellerApplicationsAction(storeSlug: string) {
       return { success: false, data: [], error: "Store not found." };
     }
 
-    const applications = await db.query.sellerApplications.findMany({
-      where: eq(sellerApplications.storeId, store.id),
-      orderBy: desc(sellerApplications.createdAt),
-    });
+    const [applications, existingSellers] = await Promise.all([
+      db.query.sellerApplications.findMany({
+        where: eq(sellerApplications.storeId, store.id),
+        orderBy: desc(sellerApplications.createdAt),
+      }),
+      db.query.sellers.findMany({
+        where: eq(sellers.storeId, store.id),
+        columns: { email: true },
+      }),
+    ]);
 
-    return { success: true, data: applications };
+    const onboardedEmails = new Set(
+      existingSellers
+        .map((s) => s.email?.trim().toLowerCase())
+        .filter((e): e is string => Boolean(e))
+    );
+
+    return {
+      success: true,
+      data: applications.map((app) => ({
+        ...app,
+        hasSellerProfile: onboardedEmails.has(app.email.trim().toLowerCase()),
+      })),
+    };
   } catch (error) {
     console.error("Failed to fetch seller applications:", error);
     return { success: false, data: [], error: "Failed to load applications." };
@@ -85,6 +103,18 @@ export async function approveAndOnboardSellerAction(
 
     if (!app) return { success: false, error: "Application not found." };
 
+    const loginEmail = app.email.trim().toLowerCase();
+    const existingStoreSellers = await db.query.sellers.findMany({
+      where: eq(sellers.storeId, store.id),
+      columns: { id: true, email: true },
+    });
+    if (existingStoreSellers.some((s) => s.email?.trim().toLowerCase() === loginEmail)) {
+      return {
+        success: false,
+        error: "A seller profile for this email already exists in Sellers Directory.",
+      };
+    }
+
     // 1. Create seller profile
     const sellerId = crypto.randomUUID();
     const cleanSlug = app.businessName
@@ -97,11 +127,7 @@ export async function approveAndOnboardSellerAction(
       ? app.specialties.join(", ")
       : "";
 
-    const existingSellers = await db.query.sellers.findMany({
-      where: eq(sellers.storeId, store.id),
-      columns: { id: true },
-    });
-    const seq = String(existingSellers.length + 1).padStart(3, "0");
+    const seq = String(existingStoreSellers.length + 1).padStart(3, "0");
     const yearShort = String(new Date().getFullYear() + 1).slice(-2);
     const prefix = storeSlug === "abhays-roof-garden" ? "ARGws" : storeSlug.slice(0, 3).toUpperCase();
     const sellerCode = `${prefix}/${yearShort}/${seq}`;
@@ -111,7 +137,6 @@ export async function approveAndOnboardSellerAction(
       : null) as { kyc?: Record<string, unknown> } | null;
 
     // Create or link Seller Portal login account
-    const loginEmail = app.email.trim().toLowerCase();
     let userId: string | null = null;
     let tempPassword: string | null = null;
     const existingUser = await db.query.users.findFirst({
