@@ -57,6 +57,12 @@ export default function ApplicationsPage({
     termsAcceptedAt: string | null;
   } | null>(null);
   const [kycLoadingId, setKycLoadingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"active" | "rejected">("active");
+  const [rejectModal, setRejectModal] = useState<{
+    id: string;
+    businessName: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [onboardCreds, setOnboardCreds] = useState<{
     name: string;
     sellerCode: string;
@@ -116,14 +122,39 @@ export default function ApplicationsPage({
     setProcessingId(null);
   };
 
-  const handleReject = async (id: string) => {
-    setProcessingId(id);
-    const res = await updateApplicationStatusAction(storeSlug, id, "rejected");
+  const handleOpenReject = (id: string, businessName: string) => {
+    setRejectReason("");
+    setRejectModal({ id, businessName });
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectModal) return;
+    const trimmed = rejectReason.trim();
+    if (!trimmed) {
+      toast.error("Please enter a rejection reason.");
+      return;
+    }
+    setProcessingId(rejectModal.id);
+    const res = await updateApplicationStatusAction(storeSlug, rejectModal.id, "rejected", trimmed);
     if (res.success) {
-      toast.info("Application marked as rejected.");
+      toast.info(`Application rejected and moved to Rejected tab.`);
+      setRejectModal(null);
+      setRejectReason("");
       await loadApplications();
     } else {
-      toast.error("Failed to update status.");
+      toast.error(res.error || "Failed to reject application.");
+    }
+    setProcessingId(null);
+  };
+
+  const handleReopen = async (id: string) => {
+    setProcessingId(id);
+    const res = await updateApplicationStatusAction(storeSlug, id, "pending");
+    if (res.success) {
+      toast.success("Application moved back to Pending.");
+      await loadApplications();
+    } else {
+      toast.error(res.error || "Failed to reopen application.");
     }
     setProcessingId(null);
   };
@@ -131,6 +162,10 @@ export default function ApplicationsPage({
   const pendingCount = applications.filter(
     (a) => a.status === "pending" || a.status === "reviewed"
   ).length;
+  const activeApplications = applications.filter((a) => a.status !== "rejected");
+  const rejectedApplications = applications.filter((a) => a.status === "rejected");
+  const visibleApplications =
+    activeTab === "rejected" ? rejectedApplications : activeApplications;
 
   return (
     <div className="w-full space-y-6">
@@ -164,11 +199,35 @@ export default function ApplicationsPage({
 
       {/* Main Container - Full Width */}
       <Card className="shadow-xs border-zinc-200/80 bg-white overflow-hidden">
-        <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between">
+        <CardHeader className="pb-3 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="text-base sm:text-lg font-semibold text-zinc-950 flex items-center gap-2">
             Applicant Submissions
-            <span className="text-xs font-normal text-zinc-400">({applications.length} total)</span>
+            <span className="text-xs font-normal text-zinc-400">({visibleApplications.length} shown)</span>
           </CardTitle>
+          <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-1 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab("active")}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                activeTab === "active"
+                  ? "bg-white text-zinc-950 shadow-2xs"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              Applications ({activeApplications.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("rejected")}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                activeTab === "rejected"
+                  ? "bg-white text-rose-700 shadow-2xs"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              Rejected ({rejectedApplications.length})
+            </button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -177,11 +236,17 @@ export default function ApplicationsPage({
               <Loader2 className="size-6 animate-spin text-zinc-400 mb-2" />
               <p className="text-xs text-zinc-500">Loading partner applications...</p>
             </div>
-          ) : applications.length === 0 ? (
+          ) : visibleApplications.length === 0 ? (
             <div className="h-44 flex flex-col items-center justify-center text-center p-6 text-zinc-500 text-xs space-y-1">
               <Sprout className="size-8 text-zinc-300 stroke-[1.5]" />
-              <p className="font-medium text-zinc-700">No applications received yet</p>
-              <p className="text-zinc-400 text-[11px]">Submissions from your storefront /sell page will appear here.</p>
+              <p className="font-medium text-zinc-700">
+                {activeTab === "rejected" ? "No rejected applications" : "No active applications"}
+              </p>
+              <p className="text-zinc-400 text-[11px]">
+                {activeTab === "rejected"
+                  ? "Rejected grower applications and their reasons will appear here."
+                  : "Submissions from your storefront /sell page will appear here."}
+              </p>
             </div>
           ) : (
             <>
@@ -199,7 +264,7 @@ export default function ApplicationsPage({
                     </TableRow>
                   </TableHeader>
                   <TableBody className="divide-y divide-zinc-100">
-                    {applications.map((app) => {
+                    {visibleApplications.map((app) => {
                       const isBusy = processingId === app.id;
                       const specialties = Array.isArray(app.specialties)
                         ? app.specialties.join(", ")
@@ -261,6 +326,11 @@ export default function ApplicationsPage({
                             >
                               {app.status}
                             </Badge>
+                            {app.status === "rejected" && app.rejectionReason && (
+                              <p className="text-[11px] text-rose-600 mt-1 max-w-[200px] leading-snug">
+                                Reason: {app.rejectionReason}
+                              </p>
+                            )}
                           </TableCell>
 
                           <TableCell className="text-right pr-6 py-4 space-x-1.5">
@@ -302,30 +372,49 @@ export default function ApplicationsPage({
                                   variant="outline"
                                   className="h-8 text-xs text-rose-600 hover:bg-rose-50 border-rose-200"
                                   disabled={isBusy}
-                                  onClick={() => handleReject(app.id)}
+                                  onClick={() => handleOpenReject(app.id, app.businessName)}
                                 >
                                   Reject
                                 </Button>
                               </>
                             ) : app.status === "approved" && !app.hasSellerProfile ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-2xs"
+                                  disabled={isBusy}
+                                  onClick={() => handleApprove(app.id, app.businessName)}
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="size-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <UserPlus className="size-3.5 mr-1" /> Complete Onboarding
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 text-xs text-rose-600 hover:bg-rose-50 border-rose-200"
+                                  disabled={isBusy}
+                                  onClick={() => handleOpenReject(app.id, app.businessName)}
+                                >
+                                  Reject
+                                </Button>
+                              </>
+                            ) : app.status === "rejected" ? (
                               <Button
                                 size="sm"
-                                className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-2xs"
+                                variant="outline"
+                                className="h-8 text-xs text-zinc-700 border-zinc-200"
                                 disabled={isBusy}
-                                onClick={() => handleApprove(app.id, app.businessName)}
+                                onClick={() => handleReopen(app.id)}
                               >
-                                {isBusy ? (
-                                  <Loader2 className="size-3 animate-spin" />
-                                ) : (
-                                  <>
-                                    <UserPlus className="size-3.5 mr-1" /> Complete Onboarding
-                                  </>
-                                )}
+                                Reopen
                               </Button>
                             ) : (
-                              <span className="text-xs text-zinc-400 italic">
-                                {app.status === "approved" ? "Onboarded" : "Declined"}
-                              </span>
+                              <span className="text-xs text-zinc-400 italic">Onboarded</span>
                             )}
                           </TableCell>
                         </TableRow>
@@ -337,7 +426,7 @@ export default function ApplicationsPage({
 
               {/* MOBILE CARDS VIEW (Clean, app-like native cards on smartphones) */}
               <div className="md:hidden divide-y divide-zinc-100">
-                {applications.map((app) => {
+                {visibleApplications.map((app) => {
                   const isBusy = processingId === app.id;
                   const specialties = Array.isArray(app.specialties) ? app.specialties : [];
                   const cleanPhone = app.phone ? app.phone.replace(/[^0-9]/g, "") : "";
@@ -451,15 +540,15 @@ export default function ApplicationsPage({
                             variant="outline"
                             className="h-10 text-xs text-rose-600 hover:bg-rose-50 border-rose-200 active:scale-[0.98]"
                             disabled={isBusy}
-                            onClick={() => handleReject(app.id)}
+                            onClick={() => handleOpenReject(app.id, app.businessName)}
                           >
-                            Decline
+                            Reject
                           </Button>
                         </div>
                       ) : app.status === "approved" && !app.hasSellerProfile ? (
-                        <div className="pt-2 border-t border-zinc-100">
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100">
                           <Button
-                            className="w-full h-10 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs active:scale-[0.98]"
+                            className="h-10 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-xs active:scale-[0.98]"
                             disabled={isBusy}
                             onClick={() => handleApprove(app.id, app.businessName)}
                           >
@@ -467,16 +556,38 @@ export default function ApplicationsPage({
                               <Loader2 className="size-3.5 animate-spin" />
                             ) : (
                               <>
-                                <UserPlus className="size-3.5 mr-1.5" /> Complete Onboarding
+                                <UserPlus className="size-3.5 mr-1.5" /> Complete
                               </>
                             )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="h-10 text-xs text-rose-600 hover:bg-rose-50 border-rose-200 active:scale-[0.98]"
+                            disabled={isBusy}
+                            onClick={() => handleOpenReject(app.id, app.businessName)}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      ) : app.status === "rejected" ? (
+                        <div className="pt-2 border-t border-zinc-100 space-y-2">
+                          {app.rejectionReason && (
+                            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-2.5 py-2">
+                              <strong>Reason:</strong> {app.rejectionReason}
+                            </p>
+                          )}
+                          <Button
+                            variant="outline"
+                            className="w-full h-9 text-xs text-zinc-700 border-zinc-200"
+                            disabled={isBusy}
+                            onClick={() => handleReopen(app.id)}
+                          >
+                            Move back to Pending
                           </Button>
                         </div>
                       ) : (
                         <div className="pt-2 border-t border-zinc-100 text-center">
-                          <span className="text-xs text-zinc-400 italic">
-                            {app.status === "approved" ? "Onboarded" : `Decision already recorded (${app.status})`}
-                          </span>
+                          <span className="text-xs text-zinc-400 italic">Onboarded</span>
                         </div>
                       )}
                     </div>
@@ -487,6 +598,70 @@ export default function ApplicationsPage({
           )}
         </CardContent>
       </Card>
+
+      {rejectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 sm:p-6 shadow-2xl border border-zinc-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <div className="flex items-center gap-2">
+                <XCircle className="size-5 text-rose-600" />
+                <h3 className="font-semibold text-zinc-950">Reject Application</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectModal(null)}
+                className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs text-zinc-600">
+              Provide a reason for rejecting <strong>{rejectModal.businessName}</strong>. This will be saved and emailed to the applicant, and the application will move to the Rejected tab.
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Incomplete or invalid Aadhaar KYC",
+                "Outside current service area",
+                "Duplicate / test application",
+                "Insufficient plant stock details",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectReason(preset)}
+                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] text-zinc-700 hover:bg-zinc-100"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+              placeholder="Enter rejection reason..."
+              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-rose-400 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setRejectModal(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="bg-rose-600 hover:bg-rose-700 text-white"
+                disabled={processingId === rejectModal.id || !rejectReason.trim()}
+                onClick={handleConfirmReject}
+              >
+                {processingId === rejectModal.id ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  "Confirm Reject"
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {onboardCreds && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">

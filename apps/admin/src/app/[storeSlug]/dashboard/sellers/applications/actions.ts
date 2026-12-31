@@ -40,10 +40,18 @@ export async function getSellerApplicationsAction(storeSlug: string) {
 
     return {
       success: true,
-      data: applications.map((app) => ({
-        ...app,
-        hasSellerProfile: onboardedEmails.has(app.email.trim().toLowerCase()),
-      })),
+      data: applications.map((app) => {
+        const photosObj =
+          app.photos && typeof app.photos === "object" && !Array.isArray(app.photos)
+            ? (app.photos as Record<string, any>)
+            : null;
+        return {
+          ...app,
+          hasSellerProfile: onboardedEmails.has(app.email.trim().toLowerCase()),
+          rejectionReason: photosObj?.rejectionReason ? String(photosObj.rejectionReason) : null,
+          rejectedAt: photosObj?.rejectedAt ? String(photosObj.rejectedAt) : null,
+        };
+      }),
     };
   } catch (error) {
     console.error("Failed to fetch seller applications:", error);
@@ -54,7 +62,8 @@ export async function getSellerApplicationsAction(storeSlug: string) {
 export async function updateApplicationStatusAction(
   storeSlug: string,
   applicationId: string,
-  status: "pending" | "reviewed" | "approved" | "rejected"
+  status: "pending" | "reviewed" | "approved" | "rejected",
+  reason?: string
 ) {
   try {
     const store = await db.query.stores.findFirst({
@@ -64,15 +73,56 @@ export async function updateApplicationStatusAction(
 
     if (!store) return { success: false, error: "Store not found." };
 
+    const existingApp = await db.query.sellerApplications.findFirst({
+      where: and(
+        eq(sellerApplications.id, applicationId),
+        eq(sellerApplications.storeId, store.id)
+      ),
+    });
+
+    if (!existingApp) return { success: false, error: "Application not found." };
+
+    const existingPhotos =
+      existingApp.photos && typeof existingApp.photos === "object" && !Array.isArray(existingApp.photos)
+        ? (existingApp.photos as Record<string, any>)
+        : {};
+
+    const nextPhotos: Record<string, any> = { ...existingPhotos };
+    if (status === "rejected") {
+      nextPhotos.rejectionReason = reason?.trim() || "Application did not meet onboarding requirements.";
+      nextPhotos.rejectedAt = new Date().toISOString();
+    } else if (status === "pending" || status === "reviewed") {
+      delete nextPhotos.rejectionReason;
+      delete nextPhotos.rejectedAt;
+    }
+
     await db
       .update(sellerApplications)
-      .set({ status })
+      .set({
+        status,
+        photos: Object.keys(nextPhotos).length > 0 ? nextPhotos : existingApp.photos,
+      })
       .where(
         and(
           eq(sellerApplications.id, applicationId),
           eq(sellerApplications.storeId, store.id)
         )
       );
+
+    if (status === "rejected" && existingApp.email) {
+      try {
+        const cleanReason = reason?.trim() || "Application did not meet onboarding requirements.";
+        await sendStoreEmail({
+          storeId: store.id,
+          to: existingApp.email,
+          subject: `Update on Your Seller Application — ${existingApp.businessName}`,
+          html: `<div style="font-family: Arial, sans-serif; padding: 20px; max-width: 560px;"><h2>Application Update</h2><p>Thank you for applying to partner with us as <strong>${existingApp.businessName}</strong>.</p><p>Unfortunately, your application was not approved at this time.</p><p><strong>Reason:</strong> ${cleanReason}</p><p>You may reply to this email or contact our team if you have any questions.</p></div>`,
+          textBody: `Your seller application for ${existingApp.businessName} was not approved. Reason: ${cleanReason}`,
+        });
+      } catch (e) {
+        console.error("Failed to send rejection email:", e);
+      }
+    }
 
     revalidatePath(`/${storeSlug}/dashboard/sellers/applications`);
     return { success: true };
