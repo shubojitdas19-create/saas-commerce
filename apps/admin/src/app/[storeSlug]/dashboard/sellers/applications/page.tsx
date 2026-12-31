@@ -361,7 +361,7 @@ export default function ApplicationsPage({
                         </div>
                       )}
 
-                      {/* Quick Contact Buttons Row */}
+                      {/* Quick Contact & KYC Buttons Row */}
                       <div className="grid grid-cols-2 gap-2 pt-1">
                         <a
                           href={`https://wa.me/${cleanPhone}`}
@@ -380,6 +380,23 @@ export default function ApplicationsPage({
                           Call {app.phone}
                         </a>
                       </div>
+
+                      {(app.photos as any)?.kyc && (
+                        <Button
+                          variant="outline"
+                          className="w-full h-9 text-xs border-zinc-200 text-zinc-800 hover:bg-zinc-50"
+                          disabled={kycLoadingId === app.id}
+                          onClick={() => handleViewKyc(app.id, app.businessName)}
+                        >
+                          {kycLoadingId === app.id ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <>
+                              <ShieldCheck className="size-3.5 mr-1.5 text-emerald-600" /> View Confidential KYC
+                            </>
+                          )}
+                        </Button>
+                      )}
 
                       {/* Application Decision Actions */}
                       {app.status === "pending" || app.status === "reviewed" ? (
@@ -424,7 +441,7 @@ export default function ApplicationsPage({
 
       {kycModal?.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl border border-zinc-200 space-y-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl bg-white p-5 sm:p-6 shadow-2xl border border-zinc-200 space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-5 text-emerald-600" />

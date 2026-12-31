@@ -245,26 +245,26 @@ export default function SellersPage({
   return (
     <div className="w-full space-y-6">
       {/* Top Header - Full Width */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
-              Sellers & Partner Nurseries
+              Sellers &amp; Partner Vendors
             </h1>
             <Badge className="bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold">
               Marketplace
             </Badge>
           </div>
           <p className="text-xs sm:text-sm text-zinc-500 mt-1">
-            Manage authorized growers and vendors, share portal links, configure commissions, and oversee listings.
+            Manage authorized sellers and vendors, share portal links, configure commissions, and oversee listings.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-          <Link href={`/${storeSlug}/dashboard/sellers/applications`} className="flex-1 sm:flex-none">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 shrink-0">
+          <Link href={`/${storeSlug}/dashboard/sellers/applications`} className="w-full sm:w-auto">
             <Button
               variant="outline"
-              className="w-full sm:w-auto border-zinc-200 text-zinc-700 hover:bg-zinc-100 text-xs h-10 sm:h-9 active:scale-[0.98] transition-all"
+              className="w-full sm:w-auto border-zinc-200 text-zinc-700 hover:bg-zinc-100 text-xs h-10 sm:h-9 whitespace-nowrap active:scale-[0.98] transition-all"
             >
               Inbound Applications
             </Button>
@@ -272,9 +272,9 @@ export default function SellersPage({
 
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="flex-1 sm:flex-none gap-2 bg-zinc-950 hover:bg-zinc-800 text-white text-xs h-10 sm:h-9 shadow-sm active:scale-[0.98] transition-all">
+              <Button className="w-full sm:w-auto gap-2 bg-zinc-950 hover:bg-zinc-800 text-white text-xs h-10 sm:h-9 whitespace-nowrap shadow-sm active:scale-[0.98] transition-all">
                 <Plus className="size-4" />
-                Add Seller / Nursery
+                Add Seller
               </Button>
             </DialogTrigger>
             <DialogContent className="w-[95vw] sm:max-w-[620px] p-0 bg-white border-zinc-200 shadow-2xl rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -564,7 +564,14 @@ export default function SellersPage({
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] font-mono text-zinc-400">/{seller.slug}</p>
+                                <p className="text-[11px] font-mono text-zinc-400">
+                                  /{seller.slug}
+                                  {(seller.bankDetails as any)?.sellerCode && (
+                                    <span className="ml-2 text-emerald-700 font-semibold">
+                                      • {(seller.bankDetails as any).sellerCode}
+                                    </span>
+                                  )}
+                                </p>
                               </div>
                             </div>
                           </TableCell>
