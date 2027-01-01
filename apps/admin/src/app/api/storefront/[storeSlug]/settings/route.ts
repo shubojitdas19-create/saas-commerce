@@ -27,6 +27,16 @@ export async function GET(
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
     }
 
+    const hasGatewayKeys = Boolean(
+      store.settings?.gatewayKeyId && store.settings?.gatewaySecret
+    );
+    const effectivePaymentProvider =
+      store.settings?.paymentProvider &&
+      store.settings.paymentProvider !== "none" &&
+      hasGatewayKeys
+        ? store.settings.paymentProvider
+        : "none";
+
     // Return ONLY public-safe configurations to the storefront
     return NextResponse.json({
       success: true,
@@ -36,7 +46,7 @@ export async function GET(
         storeModel: store.storeModel || "single_vendor",
         isQuoteBased: store.isQuoteBased ?? false,
         isCodEnabled: store.settings?.isCodEnabled ?? true,
-        paymentProvider: store.settings?.paymentProvider || "none",
+        paymentProvider: effectivePaymentProvider,
       }
     }, { headers: { "Access-Control-Allow-Origin": "*" } });
     
